@@ -1,7 +1,11 @@
 # Kế hoạch — Phân loại họ mã độc (nhánh PHỤ, S5.4)
 
-> Nhánh phụ của DATN. Bài toán chính vẫn là **phát hiện nhị phân**. Phân loại họ tận dụng **cùng pipeline ảnh 3 kênh** và **cùng dữ liệu `labels.csv`**, chỉ đổi nhãn (họ thay vì benign/malware) và một số xử lý riêng cho mất cân bằng.
-> Cập nhật: 2026-06-30.
+> Nhánh phụ của DATN. Bài toán chính vẫn là **phát hiện nhị phân**. Phân loại họ tận dụng **cùng pipeline ảnh 3 kênh** và dữ liệu **`labels_clean.csv`** (malware, nhãn đã kiểm chứng VirusTotal — xem `docs/LABEL_VERIFICATION.md`), chỉ đổi nhãn (họ thay vì benign/malware) và xử lý riêng cho mất cân bằng.
+> Cập nhật: 2026-07-27 — **CHỐT Phương án B (tách sub-family RAT), 16 lớp, số liệu sau làm sạch.**
+>
+> ✅ **ĐÃ HOÀN THÀNH (cập nhật 2026-08-06):** S5.4 xong toàn bộ — 9/9 run (VGG16/ResNet50/DenseNet121 × 3 seed), macro-F1 ~0,88–0,89. Số liệu thật (thay thế các số dự kiến trong tài liệu này): split `data/interim/family_split_{train,val,test}.csv` = **5.375/1.147/1.166 = 7.688 mẫu** (SAU cap, không phải ~12.640 — xem đính chính ở §2.2). Kết quả đầy đủ: `docs/BACKLOG.md` mục S5.4, `reports/BAO_CAO_TONG_HOP.md` §6.
+>
+> ⚠️ **Lưu ý ảnh (đã xử lý xong):** ảnh 3 kênh @224 hiện chỉ sinh cho ~14.547 mẫu của tập phát hiện; nhiều malware của các lớp họ (nhất là RAT sub-family held-out) **chưa có ảnh** → S5.4 cần **sinh bổ sung ảnh** cho các mẫu family chưa có (hoặc dùng phần đã có ảnh).
 
 ---
 
@@ -11,24 +15,26 @@
 - **Độ phân giải:** dùng **224** (theo kết luận 2 của thí nghiệm A: 224 đủ tốt, rẻ). Không cần sweep độ phân giải cho nhánh phụ.
 - **Đầu ra kèm theo:** bảng tra **family → behavior** (suy hành vi từ họ, KHÔNG train model hành vi riêng).
 
-## 2. Tập lớp — CHỐT phương án C (family thật) + cap cân bằng
+## 2. Tập lớp — CHỐT Phương án B (tách sub-family RAT thật) + cap cân bằng
 
-**Nguyên tắc:** "RAT" là **hành vi**, không phải họ → **KHÔNG** dùng làm 1 lớp. Thay vào đó **tách bucket RAT (621 subfamily) thành các họ RAT thật** và đặt ngang hàng với các họ figshare/Bazaar ở **cùng mức granularity family**.
+> **CHỐT 2026-07-27 (Phương án B):** tách RAT-collection thành các sub-family RAT thật, đặt ngang hàng họ figshare/Bazaar. Số liệu dưới đây tính trên **`labels_clean.csv` (nhãn đã kiểm chứng VirusTotal — S6.3)**, KHÁC bản pre-cleaning cũ.
+
+**Nguyên tắc:** "RAT" là **hành vi**, không phải họ → **KHÔNG** dùng làm 1 lớp. Thay vào đó **tách bucket RAT (614 subfamily) thành các sub-family RAT ≥150 mẫu** và đặt ngang hàng với các họ figshare/Bazaar ở **cùng mức granularity family**.
 
 ### 2.1 Chuẩn hóa nhãn (bắt buộc)
-- **Heodo → Emotet** (alias abuse.ch) → `Emotet` = 95 + 152 = **247**.
-- **njrat (Bazaar 159) → NjRat (RAT-collection 412)** → gộp thành `NjRat` = **571**.
+- **Heodo → Emotet** (alias abuse.ch) → `Emotet` = 92 + 152 = **244**.
+- **njrat (Bazaar 159) → NjRat (RAT-collection 363)** → gộp thành `NjRat` = **522**.
 - Nhãn RAT lấy từ **path** (`data/raw/malware/RAT/<subfamily>/…`), không phải cột `family` (đang là "RAT").
-- (Nên đối chiếu AVClass2/Malpedia để bắt alias còn lại.)
+- **Nên kiểm chứng tên sub-family bằng `av_families` của VirusTotal** (đã có sẵn trong `vt_rat_full.csv`) thay vì tin tuyệt đối tên thư mục — vì tên builder độ tin cậy thấp hơn AVClass (xem §11).
 
-### 2.2 Ngưỡng ≥150 mẫu/họ → ~20 họ
+### 2.2 Ngưỡng ≥150 mẫu/họ → **16 lớp** (sau làm sạch)
 
-| Nhóm | Họ (≥150 mẫu) |
+| Nhóm | Họ (≥150 mẫu, số liệu labels_clean) |
 |------|---------------|
-| figshare/Bazaar (8) | Winwebsec 4400, Zbot 2100, Mediyes 1450, Zeroaccess 690, Locker 330, Emotet 247, Trickbot 175, RedLineStealer 161 |
-| RAT-collection (12) | LiberiumRat 975, XWorm 859, NjRat 571, DcRat 384, EagleMonitorRat 365, AsyncRAT 313, VenomRAT 282, Gh0stRat 271, Quasar 258, MrTeeDol 245, Pulsar 238, LimeRat 217 |
+| figshare/Bazaar (8) | Winwebsec 4400, Zbot 2100, Mediyes 1450, Zeroaccess 690, Locker 330, Emotet 244, Trickbot 175, RedLineStealer 160 |
+| RAT sub-family (8) | XWorm 731, LiberiumRat 699, NjRat 522, EagleMonitorRat 322, AsyncRAT 276, DcRat 202, Gh0stRat 186, LimeRat 153 |
 
-→ **~20 họ, tất cả ở mức "family" thật.** Họ <150 (Formbook 113, SnakeKeylogger 82, AgentTesla 62, RemcosRAT 36, và các RAT subfamily <150) → **loại khỏi bài toán họ** (vẫn nằm trong tập phát hiện).
+→ **16 lớp, tất cả ở mức "family" thật.** Tổng **thô** (cộng trực tiếp số liệu bảng trên, TRƯỚC khi áp cap `MAX_PER_CLASS` ở §2.3) = ~12.640 mẫu — **đây KHÔNG phải số mẫu thật đưa vào train**. **Số liệu thật sau cap (đã chạy, xem `data/interim/family_split_*.csv`) = 7.688 mẫu** (5.375 train + 1.147 val + 1.166 test), do 3 họ lớn nhất (Winwebsec 4400→1000, Zbot 2100→1000, Mediyes 1450→1000) đều bị cắt về trần 1000. Họ <150 (Formbook 113, Shark 105, SnakeKeylogger 82, AgentTesla 62, RemcosRAT 36, VenomRAT 77, và ~600 RAT subfamily nhỏ) → **loại khỏi bài toán họ** (vẫn nằm trong tập phát hiện). *Lưu ý: sau làm sạch, VenomRAT/Quasar/MrTeeDol/Pulsar tụt <150 nên không còn là lớp — khác bản pre-cleaning cũ.*
 
 ### 2.3 Cap cân bằng (giảm Winwebsec & các họ lớn) — CHỐT
 Áp **trần chung `MAX_PER_CLASS` cho MỌI họ** (không chỉ Winwebsec — công bằng về phương pháp), lấy mẫu ngẫu nhiên có seed:
@@ -64,7 +70,7 @@ Kết hợp nhiều biện pháp, cấu hình được:
 - **Metric chính = macro-F1** (đối xử mọi lớp như nhau), KHÔNG dùng accuracy làm chính (RAT chi phối → accuracy ảo cao).
 
 ## 7. Model & huấn luyện
-- **Kiến trúc:** dùng lại model tốt nhất của bài toán phát hiện (DenseNet121 F1≈0.977, hoặc ResNet50) + có thể so 2–3 kiến trúc. `train.py` chỉ đổi `num_classes = N` và `task: family`.
+- **Kiến trúc:** dùng lại model tốt nhất của bài toán phát hiện (DenseNet121 F1≈0.977, hoặc ResNet50) + có thể so 2–3 kiến trúc. `train.py` chỉ đổi `num_classes = 16` và `task: family`.
 - **Config:** `configs/family_{model}_224.yaml` (thêm `label_col: family`, `min_class: 150`, `alias_map`, `class_weights`).
 - **≥3 seed** cho model chính để báo cáo mean±std (lớp nhỏ dao động lớn).
 
@@ -104,11 +110,13 @@ Suy hành vi từ họ (đối chiếu **Malpedia/MITRE ATT&CK** khi viết báo
 → Nhóm hành vi rút gọn: **Ransomware · Banking/Loader · Infostealer/Keylogger · RAT/Backdoor · Rootkit/Botnet · Rogue/Scareware**. Bảng này cho phép nói "model nhận diện họ X → hành vi Y" mà không cần dữ liệu hành vi động.
 
 ## 10. Việc cần làm (chi tiết hóa S5.4)
-1. **S5.4a — Chuẩn hóa & tách nhãn họ:** lọc `label=1`; **tách RAT-subfamily từ path**; gộp alias (Heodo→Emotet, njrat→NjRat); áp **ngưỡng ≥150** + **cap MAX_PER_CLASS=1000** (seed cố định) → `data/interim/labels_family.csv` + `family_map.json` (~20 lớp). *(0.5–1 ngày)*
-2. **S5.4b — Split họ chống rò rỉ:** `make_split_family.py` (hoặc cờ tắt grouping RAT) — **stratified theo họ, KHÔNG group theo subfamily**; dedup SHA-256; (tùy chọn) cụm near-dup ssdeep/TLSH; + `channel_stats_family.json`. Kiểm tra mỗi lớp có mặt ở 3 tập. *(0.5–1 ngày)*
-3. **S5.4c — Train phân loại họ:** `family_{model}_224.yaml`, `num_classes≈20`, class_weights/sampler, ≥3 seed (model tốt nhất từ S5.3). *(1–2 ngày GPU)*
-4. **S5.4d — Đánh giá:** bảng per-class + macro/weighted-F1 + top-3 + confusion matrix + phân tích lỗi → `reports/experiment_family.md`. *(0.5 ngày)*
-5. **S5.4e — Bảng family→behavior:** hoàn thiện, đối chiếu Malpedia/MITRE. *(0.25 ngày)*
+> ✅ Toàn bộ 5 bước dưới đây đã hoàn thành (2026-08-06) — mô tả giữ lại làm tài liệu thiết kế/tái lập, không phải TODO còn treo. Kết quả thật: `docs/BACKLOG.md` mục S5.4.
+
+1. **S5.4a — Chuẩn hóa & tách nhãn họ:** lọc `label=1`; **tách RAT-subfamily từ path**; gộp alias (Heodo→Emotet, njrat→NjRat); áp **ngưỡng ≥150** + **cap MAX_PER_CLASS=1000** (seed cố định) → `data/interim/labels_family.csv` + `family_map.json` (**16 lớp**, 7.688 mẫu sau cap). ✓
+2. **S5.4b — Split họ chống rò rỉ:** `make_split_family.py` (hoặc cờ tắt grouping RAT) — **stratified theo họ, KHÔNG group theo subfamily**; dedup SHA-256; + `channel_stats_family.json`. Kiểm tra mỗi lớp có mặt ở 3 tập. ✓
+3. **S5.4c — Train phân loại họ:** `family_{model}_224.yaml`, `num_classes=16`, class_weights, 3 model × 3 seed = 9/9 run. ✓
+4. **S5.4d — Đánh giá:** bảng per-class + macro/weighted-F1 + top-3 + confusion matrix + phân tích lỗi → `reports/BAO_CAO_TONG_HOP.md` §6. ✓
+5. **S5.4e — Bảng family→behavior:** hoàn thiện, đối chiếu Malpedia/MITRE → `data/external/family_behavior.csv`. ✓ (bổ sung: nhánh phân loại hành vi multi-label huấn luyện trực tiếp, xem `docs/EXPERIMENT_BEHAVIOR.md`)
 
 ## 11. Rủi ro & lưu ý
 - **Long-tail vẫn còn** sau cap (~6.7:1) → ưu tiên **macro-F1** và **top-3**; nêu rõ đây là phân bố đã chủ động cân bằng.

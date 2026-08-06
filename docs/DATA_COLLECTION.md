@@ -9,8 +9,9 @@
 
 ## Kết quả thu thập thực tế
 
-> Cập nhật: 2026-06-28 — Đã xác minh qua `check_duplicates.py`
-> Tổng PE duy nhất (SHA-256): **27,340** | Malware: **21,511** | Benign: **6,575**
+> Cập nhật: 2026-06-28 — Đã xác minh qua `check_duplicates.py`. Bảng dưới đây là **số liệu THÔ theo từng nguồn thu thập** (trước dedup SHA-256 toàn cục giữa các nguồn — ví dụ cùng 1 DLL xuất hiện ở cả System32 và SysWOW64, hoặc Program Files VM và host).
+>
+> **Số liệu SAU dedup SHA-256 toàn cục** (dùng để train, khớp `data/interim/labels.csv` — xem `CLAUDE.md` §2): tổng PE duy nhất **27,340** = malware **21,511** + benign **5,829**. Benign giảm từ 6,575 (thô) xuống **5,829** (−746, trùng lặp chủ yếu giữa các nguồn Windows/Program Files). **Luôn dùng 5,829 khi trích số liệu dataset cuối cùng**, không dùng 6,575.
 
 ### Malware
 
@@ -41,9 +42,11 @@ LiberiumRat (977), XWorm (859), NjRat (412), và 200+ họ khác.
 | 9 | **Notepad++** | Windows host | `data/raw/benign/notepadpp/` | **7** |
 | 10 | **PuTTY** | Windows host | `data/raw/benign/putty/` | **6** |
 | 11 | **Misc** (opensource_apps, portable_apps, winrar, nircmd) | Windows host | các thư mục tương ứng | **18** |
-| | **Tổng benign** | | | **6,575** |
+| | **Tổng benign (thô, trước dedup)** | | | **6,575** |
 
-**Tỉ lệ malware:benign ≈ 3.3:1** (nằm trong ngưỡng chấp nhận ≤ 4:1).
+> **Số benign cuối cùng (sau dedup SHA-256 toàn cục) = 5,829**, không phải 6,575 — xem ghi chú đầu file. 6,575 chỉ có ý nghĩa mô tả "đã gom được bao nhiêu file thô từ mỗi nguồn", không phải số mẫu thật trong `labels.csv`.
+
+**Tỉ lệ malware:benign ≈ 3.7:1** (21,511 / 5,829 — nằm trong ngưỡng chấp nhận ≤ 4:1).
 
 > **Xử lý conflict:** 7 .NET runtime DLL (Newtonsoft.Json, System.Buffers, System.Memory,
 > System.Numerics.Vectors, System.Runtime.CompilerServices.Unsafe, System.Text.Encodings.Web,

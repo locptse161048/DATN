@@ -1,0 +1,29 @@
+# Phân loại họ (S5.4c) — DenseNet121, 16 lớp (Phương án B), seed 123
+# Chạy: python scripts/train_family.py --config configs/family_densenet121_224_s123.yaml
+run_name: family_densenet121_224_s123
+seed: 123
+data:
+  split_dir: data/interim
+  split_prefix: family_split         # đọc family_split_{train,val,test}.csv
+  image_root: data/processed         # dựng path {image_root}/224/{sha[:2]}/{sha}.png
+  channel_stats: data/interim/channel_stats_family.json
+  img_size: 224
+  channels: full
+  batch_size: 32
+  num_workers: 4
+  augment: false
+model:
+  name: densenet121
+  num_classes: 16
+  pretrained: true
+  in_chans: 3
+  freeze_backbone: false
+train:
+  epochs: 40
+  lr: 0.0001
+  weight_decay: 0.0001
+  early_stop_patience: 8
+  amp: true
+  class_weights: auto                # cân bằng lớp (mất cân bằng ~6.5:1)
+paths:
+  out_dir: experiments

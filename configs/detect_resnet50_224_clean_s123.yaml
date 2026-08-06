@@ -1,22 +1,22 @@
-# Config train ResNet50 — phát hiện nhị phân trên nhãn ĐÃ LÀM SẠCH (split_clean_*), seed 123
-# Chạy: python scripts/train.py --config configs/detect_resnet50_224_clean_s123.yaml
+# Config train ResNet50 — phát hiện nhị phân benign/malware @224
+# Chạy: python scripts/train.py --config configs/detect_resnet50_224.yaml
 # Máy: local RTX 4060 8GB (224 vừa VRAM)
 
 run_name: detect_resnet50_224_clean_s123
 seed: 123
 
 data:
-  split_dir: data/interim
-  split_prefix: split_clean        # nhãn đã làm sạch (make_clean_labels.py, S6.3)
+  split_dir: data/interim          # chứa split_train.csv / split_val.csv / split_test.csv
+  split_prefix: split_clean              # split_* (detection, S2.4) | sweep_* (resolution sweep, S5b.2)
   channel_stats: data/interim/channel_stats.json
   img_size: 224
-  channels: full
-  batch_size: 32
+  channels: full                   # full | +entropy | +ascii | gray3 (ablation)
+  batch_size: 32                   # 4060 8GB: ResNet50@224 ~32; giảm nếu OOM
   num_workers: 4
-  augment: false
+  augment: false                   # ảnh byte: không augment mạnh
 
 model:
-  name: resnet50
+  name: resnet50                   # vgg16 | resnet50 | densenet121 | convnext_tiny
   num_classes: 2
   pretrained: true
   freeze_backbone: false
@@ -26,8 +26,8 @@ train:
   lr: 0.0001
   weight_decay: 0.0001
   early_stop_patience: 6
-  amp: true
-  class_weights: auto
+  amp: true                        # AMP để tiết kiệm VRAM + nhanh hơn
+  class_weights: auto              # cân bằng benign khan hiếm (1.5:1)
 
 paths:
-  out_dir: experiments
+  out_dir: experiments             # mỗi run lưu vào experiments/<run>_<timestamp>/

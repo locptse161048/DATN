@@ -1,8 +1,8 @@
-# Config train ConvNeXt-Tiny — phát hiện nhị phân benign/malware @224
-# Chạy: python scripts/train.py --config configs/detect_convnext_tiny_224.yaml
-# Máy: local RTX 4060 8GB (224 vừa VRAM; giảm batch_size nếu OOM)
+# Config train ResNet50 — phát hiện nhị phân benign/malware @224
+# Chạy: python scripts/train.py --config configs/detect_resnet50_224.yaml
+# Máy: local RTX 4060 8GB (224 vừa VRAM)
 
-run_name: detect_convnext_tiny_224_clean
+run_name: detect_resnet50_224_clean_s42
 seed: 42
 
 data:
@@ -11,12 +11,12 @@ data:
   channel_stats: data/interim/channel_stats.json
   img_size: 224
   channels: full                   # full | +entropy | +ascii | gray3 (ablation)
-  batch_size: 32                   # 4060 8GB: ConvNeXt-Tiny@224 ~32; giảm nếu OOM
+  batch_size: 32                   # 4060 8GB: ResNet50@224 ~32; giảm nếu OOM
   num_workers: 4
   augment: false                   # ảnh byte: không augment mạnh
 
 model:
-  name: convnext_tiny              # vgg16 | resnet50 | densenet121 | convnext_tiny
+  name: resnet50                   # vgg16 | resnet50 | densenet121 | convnext_tiny
   num_classes: 2
   pretrained: true
   freeze_backbone: false

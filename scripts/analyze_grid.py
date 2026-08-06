@@ -38,7 +38,7 @@ from src.evaluation.stats import paired_ttest  # noqa: E402
 
 SIZES = [224, 336, 448]
 CHANNEL_ORDER = ["gray1", "gray3", "+entropy", "+ascii", "full"]
-SEED_RE = re.compile(r"_s(\d+)$")
+SEED_RE = re.compile(r"_s(\d+)(?:_clean)?$")   # run "_clean" có hậu tố sau seed (vd ..._s42_clean)
 
 
 def _read_json(p: Path) -> dict:

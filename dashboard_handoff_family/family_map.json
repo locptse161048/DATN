@@ -1,0 +1,40 @@
+{
+  "classes": [
+    "AsyncRAT",
+    "DcRat",
+    "EagleMonitorRat",
+    "Emotet",
+    "Gh0stRat",
+    "LiberiumRat",
+    "LimeRat",
+    "Locker",
+    "Mediyes",
+    "NjRat",
+    "RedLineStealer",
+    "Trickbot",
+    "Winwebsec",
+    "XWorm",
+    "Zbot",
+    "Zeroaccess"
+  ],
+  "class_id": {
+    "AsyncRAT": 0,
+    "DcRat": 1,
+    "EagleMonitorRat": 2,
+    "Emotet": 3,
+    "Gh0stRat": 4,
+    "LiberiumRat": 5,
+    "LimeRat": 6,
+    "Locker": 7,
+    "Mediyes": 8,
+    "NjRat": 9,
+    "RedLineStealer": 10,
+    "Trickbot": 11,
+    "Winwebsec": 12,
+    "XWorm": 13,
+    "Zbot": 14,
+    "Zeroaccess": 15
+  },
+  "min_per_class": 150,
+  "max_per_class": 1000
+}

@@ -1,22 +1,22 @@
-# Config train VGG16 — phát hiện nhị phân benign/malware @224
-# Chạy: python scripts/train.py --config configs/detect_vgg16_224.yaml
+# Config train DenseNet121 — phát hiện nhị phân benign/malware @224
+# Chạy: python scripts/train.py --config configs/detect_densenet121_224.yaml
 # Máy: local RTX 4060 8GB (224 vừa VRAM)
 
-run_name: detect_vgg16_224_clean
+run_name: detect_densenet121_224_clean_s42
 seed: 42
 
 data:
-  split_dir: data/interim          # chứa valid_train.csv / valid_val.csv / valid_test.csv
-  split_prefix: split_clean              # valid_* (detection, S2.4) | sweep_* (resolution sweep, S5b.2)
+  split_dir: data/interim          # chứa split_train.csv / split_val.csv / split_test.csv
+  split_prefix: split_clean              # split_* (detection, S2.4) | sweep_* (resolution sweep, S5b.2)
   channel_stats: data/interim/channel_stats.json
   img_size: 224
   channels: full                   # full | +entropy | +ascii | gray3 (ablation)
-  batch_size: 32                   # 4060 8GB: VGG16@224 ~32; giảm nếu OOM
+  batch_size: 32                   # 4060 8GB: DenseNet121@224 ~32; giảm nếu OOM
   num_workers: 4
   augment: false                   # ảnh byte: không augment mạnh
 
 model:
-  name: vgg16                      # vgg16 | resnet50 | densenet121 | convnext_tiny
+  name: densenet121                # vgg16 | resnet50 | densenet121 | convnext_tiny
   num_classes: 2
   pretrained: true
   freeze_backbone: false

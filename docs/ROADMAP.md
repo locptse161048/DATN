@@ -36,13 +36,19 @@ Lộ trình theo giai đoạn. Mỗi giai đoạn có deliverable rõ ràng đ�
 - **Rút 2 kết luận:** (1) đọc theo hàng → composite > ảnh xám (`full > (+entropy,+ascii) > gray1 ≈ gray×3`); (2) đọc theo cột → 224² ≥/≈ 336²/448² nhưng rẻ ~2–4× (mean±std + kiểm định thống kê + bảng accuracy-vs-cost). Output: **1 bảng config×size, làm nổi ô tốt nhất**.
 - *Ước lượng:* 3–4 ngày (GPU). Chi tiết: `docs/EXPERIMENTS.md`.
 
-## Giai đoạn 6 — Đánh giá & so sánh
-- Acc/P/R/F1, **ROC-AUC**, confusion matrix; bảng so sánh model; **kiểm tra thiên lệch nguồn/temporal**; phân tích lỗi.
-- *Ước lượng:* 2–3 ngày.
+## Giai đoạn 6 — Đánh giá & so sánh (ĐÃ XONG phần lõi)
+- Acc/P/R/F1, **ROC-AUC**, confusion matrix; bảng so sánh model; **kiểm tra thiên lệch nguồn** (temporal không khả thi, đã ghi giới hạn); phân tích lỗi.
+- **S6.3 — Kiểm chứng & làm sạch nhãn (đóng góp lớn):** tra VirusTotal 100% dataset (27.340) + ClamAV Kali → phát hiện ~17–21% nhãn RAT sai → `labels_clean.csv` (26.241). Chi tiết: `docs/LABEL_VERIFICATION.md`.
+- **Đang làm:** train lại TẤT CẢ trên nhãn sạch (`*_clean.csv`) + thí nghiệm width 448 vs 512.
+- *Ước lượng:* +~15h GPU cho train lại.
 
 ## Giai đoạn 6b — XAI & Robustness (tùy chọn)
-- Grad-CAM/HiResCAM trên model tốt nhất; (tùy chọn) FGSM đo độ bền.
+- Grad-CAM/HiResCAM trên model tốt nhất (phục vụ dashboard — xem `docs/MODEL_HANDOFF.md`); (tùy chọn) FGSM đo độ bền.
 - *Ước lượng:* 2–3 ngày.
+
+## Giai đoạn 6c — Dashboard (tích hợp best model)
+- Backend FastAPI (Render) + frontend (Vercel): upload file → detect → (family) → Grad-CAM khoanh vùng. Bàn giao model: `docs/MODEL_HANDOFF.md`. File demo held-out: `data/interim/demo_holdout.csv`.
+- *Ước lượng:* làm sau khi có model nhãn sạch.
 
 ## Giai đoạn 7 — Báo cáo DATN
 - Tổng hợp số liệu/biểu đồ; viết các chương; nêu rõ 2 câu hỏi nghiên cứu (RQ1 composite, RQ2 độ phân giải).

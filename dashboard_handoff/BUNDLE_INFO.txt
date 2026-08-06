@@ -1,0 +1,46 @@
+BỘ BÀN GIAO MODEL DETECT — cho thành viên làm dashboard
+========================================================
+Model: DenseNet121, huấn luyện trên nhãn ĐÃ LÀM SẠCH (VirusTotal + ClamAV).
+Kết quả test: F1 = 0.9841, ROC-AUC = 0.9947 (seed 42).
+
+***********************************************************************
+3 ĐIỀU QUAN TRỌNG PHẢI ĐỌC TRƯỚC KHI TÍCH HỢP
+***********************************************************************
+
+1) MODEL NÀY LÀM ĐƯỢC GÌ (và chưa làm được gì)
+   - LÀM ĐƯỢC NGAY: phát hiện benign/malware (% xác suất) + Grad-CAM khoanh
+     vùng quyết định + ảnh xám gốc.
+   - CHƯA CÓ: % family và % behavior — cần model CLASSIFICATION (16 lớp)
+     hiện đang chờ train. => Hãy CHỪA SẴN CHỖ trong giao diện cho 2 phần này;
+     model family sẽ được giao bổ sung sau (dashboard_handoff_family.zip).
+
+2) QUY TRÌNH INPUT PHẢI ĐÚNG TUYỆT ĐỐI (sai là model trả kết quả rác)
+   file PE thô
+     -> convert_file(width=448)              # bytes -> ảnh xám, width CỐ ĐỊNH 448
+     -> make_composite(gray)                 # 3 kênh [gray, entropy, ascii]
+     -> resize 224x224 (BILINEAR)
+     -> chia 255, rồi normalize (x-mean)/std bằng channel_stats.json
+     -> model
+   Output: logits 1x2. Lớp 0 = benign, 1 = malware.
+   Xác suất malware = softmax(logits)[0, 1]. Ngưỡng mặc định 0.5.
+   (Code mẫu chạy được ngay: xem README.md.)
+
+3) AN TOÀN — BẮT BUỘC
+   - CHỈ ĐỌC BYTES, TUYỆT ĐỐI KHÔNG THỰC THI file người dùng upload.
+   - Xử lý trong bộ nhớ/temp, xoá ngay sau khi dự đoán; giới hạn kích thước
+     upload (model chỉ đọc tối đa 30 MB đầu).
+
+***********************************************************************
+
+FILE TRONG BỘ NÀY:
+  densenet121_clean_best.pt   - trọng số model (torch.save state_dict + config). NẠP FILE NÀY.
+  model_config.json           - config của run (model.name=densenet121, img_size=224, in_chans=3)
+  test_metrics.json           - số liệu test để đối chiếu
+  channel_stats.json          - mean/std per-channel để CHUẨN HOÁ (KHÔNG dùng stat ImageNet)
+  src_models/factory.py       - build_model() dựng lại kiến trúc
+  src_preprocessing/channels.py, bytes_to_image.py - bytes PE -> ảnh 3 kênh (width 448)
+  README.md                   - HƯỚNG DẪN TÍCH HỢP đầy đủ (đọc file này)
+
+LƯU Ý ĐẶT TÊN:
+  - Trong README.md code mẫu nạp "best.pt" -> ở bộ này tên là "densenet121_clean_best.pt".
+  - import: đặt src_models/ và src_preprocessing/ vào sys.path, hoặc đổi tên thành package src/.

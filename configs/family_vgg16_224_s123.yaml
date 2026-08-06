@@ -1,0 +1,28 @@
+# Phân loại họ (S5.4c) — vgg16, 16 lớp (Phương án B), seed 123
+run_name: family_vgg16_224_s123
+seed: 123
+data:
+  split_dir: data/interim
+  split_prefix: family_split
+  image_root: data/processed
+  channel_stats: data/interim/channel_stats_family.json
+  img_size: 224
+  channels: full
+  batch_size: 32
+  num_workers: 4
+  augment: false
+model:
+  name: vgg16
+  num_classes: 16
+  pretrained: true
+  in_chans: 3
+  freeze_backbone: false
+train:
+  epochs: 40
+  lr: 0.0001
+  weight_decay: 0.0001
+  early_stop_patience: 8
+  amp: true
+  class_weights: auto
+paths:
+  out_dir: experiments

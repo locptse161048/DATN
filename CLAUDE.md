@@ -17,7 +17,8 @@ File benign và malware (và các họ malware khác nhau) khi biểu diễn dư
 
 ### Bài toán
 - **CHÍNH — Phát hiện nhị phân:** benign vs malware (đúng tên đề tài). Tập **detection** cân bằng **1.5:1** (`detect_subset.csv` — cap RAT & Winwebsec).
-- **PHỤ — Phân loại họ:** dùng **labels.csv đầy đủ** (RAT + Winwebsec nguyên gốc). **RAT gộp thành 1 nhóm** (phân biệt với các họ khác). **Hành vi** suy từ họ qua bảng tra family→behavior, KHÔNG train model hành vi riêng.
+- **PHỤ 1 — Phân loại họ:** dùng **`labels_clean.csv` (malware, nhãn sạch)**. **CHỐT Phương án B (2026-07-27):** tách RAT-collection thành **các sub-family RAT thật** (theo thư mục builder, ngưỡng ≥150 mẫu) đặt ngang hàng họ figshare/Bazaar → **16 lớp** (8 họ figshare/Bazaar + 8 sub-family RAT: XWorm, LiberiumRat, NjRat, EagleMonitorRat, AsyncRAT, DcRat, Gh0stRat, LimeRat). Gộp alias Heodo→Emotet, njrat(Bazaar)→NjRat. Cap `MAX_PER_CLASS` để giảm mất cân bằng (thô 29:1). **DONE** — 9/9 run (VGG16/ResNet50/DenseNet121 × 3 seed), macro-F1 ~0.88–0.89. Chi tiết: `docs/EXPERIMENT_FAMILY.md`.
+- **PHỤ 2 — Phân loại hành vi (multi-label, quyết định mới 2026-08-02):** bài **độc lập** với phân loại họ — dự đoán **nhiều hành vi cùng lúc** (backdoor/stealer/loader/ransomware/banking-trojan/worm) từ ảnh byte, dataset **thuần MalwareBazaar** (9.384 mẫu, nhãn từ ClarAVy + đối chiếu Triage/Capa). Thay thế cách tiếp cận cũ "suy hành vi qua bảng tra `family_behavior.csv`". **Dữ liệu & nhãn đã xong** (`data/interim/behavior_*.csv`); **chưa train** (còn thiếu: sinh ảnh 3 kênh cho tập này + chế độ multi-label cho `train.py`). Chi tiết: `docs/EXPERIMENT_BEHAVIOR.md`.
 
 ### Hai tập từ một nguồn raw (không phá hủy)
 | Tập | File | Dùng cho |
@@ -27,8 +28,11 @@ File benign và malware (và các họ malware khác nhau) khi biểu diễn dư
 | Hợp lệ để train | `data/interim/valid_*.csv` | lọc min/max + cờ `res_eligible` (≥448²) |
 | Split phát hiện (headline) | `data/interim/split_{train,val,test}.csv` | toàn bộ mẫu hợp lệ, `full @224` |
 | Split lưới hợp nhất | `data/interim/sweep_{train,val,test}.csv` | **res_eligible cố định — dùng chung cho CẢ 15 ô của lưới 5×3** |
+| **NHÃN SẠCH (dùng để train)** | `data/interim/{labels_clean,split_clean_*,sweep_clean_*}.csv` | **sau kiểm chứng VirusTotal+ClamAV (S6.3) — DÙNG BẢN NÀY để train lại.** Xem `docs/LABEL_VERIFICATION.md` |
 
 > **Số liệu thực tế (2026-06-28):** 27,340 PE duy nhất = 21,511 malware + 5,829 benign. Tập detection ≈ 8,743 malware + 5,829 benign (1.5:1).
+>
+> **Sau làm sạch nhãn (2026-07-27):** `labels_clean.csv` = **26,241** (8,272 benign + 17,969 malware). Kiểm chứng VirusTotal 100% dataset → 2,447 RAT malware→benign, 1,095 malware loại, 4 benign loại. **Config train phải trỏ `split_prefix: split_clean` / `sweep_clean`.**
 >
 > **Hai bối cảnh dùng tệp khác nhau (đừng nhầm):** *Phát hiện tổng thể (headline)* dùng **`split_*.csv`** (toàn bộ ~14,547 mẫu), cấu hình `full` ở **224**. *Lưới hợp nhất (kênh × độ phân giải)* dùng **`sweep_*.csv`** (res_eligible native ≥448², ~7,806 mẫu) — **CẢ 15 ô (5 kênh × 3 size) chạy trên đúng cùng một bộ `sweep_*.csv`** để so sánh công bằng. KHÔNG so 14,547@224 với 7,806@336.
 
@@ -131,11 +135,26 @@ DATN/
 - So sánh ≥ 4 model (VGG16, ResNet50, DenseNet121, ConvNeXt-Tiny); báo cáo Acc/P/R/F1/ROC-AUC + confusion matrix.
 - Chứng minh 2 kết luận từ **lưới hợp nhất 5×3** (5 cấu hình kênh × 3 độ phân giải): (1) composite 3 kênh > ảnh xám 1 kênh; (2) 224² ≥/≈ 336²/448² nhưng rẻ hơn.
 - Split chống rò rỉ + kiểm tra thiên lệch nguồn; kết quả tái lập (cùng seed).
-- (Phụ) phân loại họ top-N + bảng family→behavior.
+- (Phụ 1) phân loại họ 16 lớp — **DONE**, macro-F1 ~0.88–0.89.
+- (Phụ 2) phân loại hành vi multi-label — dữ liệu xong, train chưa xong.
 
 ## 8. Trạng thái hiện tại
 
-> Cập nhật **2026-07-11**: **S6.2 xong** — `scripts/evaluate.py` (tải `best.pt`, chạy lại inference test set, xuất bảng so sánh model + kiểm tra bias nguồn) → `results/metrics/{evaluate_summary.csv, bias_source.csv}`. Phát hiện: nhóm **RAT** tụt **8.4–9.1 điểm % accuracy** so với tổng thể ở **cả 4 model** (bias nguồn thật, nhất quán). Kiểm tra **temporal KHÔNG khả thi** — `first_seen` trong `labels.csv` rỗng 100% — ghi nhận là giới hạn đã biết, xem `docs/BACKLOG.md` S6.2. Bước tiếp theo: S6.3 (phân tích lỗi + family→behavior).
+> Cập nhật **2026-08-06**: **Toàn bộ pipeline chính đã hoàn tất, có báo cáo tổng hợp — `reports/BAO_CAO_TONG_HOP.md`.** Sau khi làm sạch nhãn (S6.3, 2026-07-27), đã **train lại toàn bộ trên nhãn sạch**: phát hiện nhị phân (12 run = 4 model × 3 seed), lưới hợp nhất 5×3 (54 run), phân loại họ 16 lớp (9 run = 3 model × 3 seed), thí nghiệm bổ sung width 448 vs 512 (3 run) — tổng **78 run**.
+>
+> **Phát hiện nhị phân (nhãn sạch):** F1 0,974–0,982, ROC-AUC >0,994 cả 4 model; DenseNet121 hiệu quả nhất (chính xác nhất + rẻ nhất).
+>
+> **Phân loại họ (16 lớp):** macro-F1 ~0,88–0,89 cả 3 model; VGG16 nhỉnh nhất nhưng đắt ~4,5× DenseNet121 (thời gian) và ~19× (tham số).
+>
+> **Lưới hợp nhất 5×3 (nhãn sạch) — cập nhật quan trọng so với lần chạy đầu (2026-07-07):** Kết luận 1 (kênh) giữ nguyên — composite > ảnh xám, nhân bản không thêm thông tin. Kết luận 2 (độ phân giải) **không còn tuyệt đối**: 13/15 cặp vẫn tương đương trong nhiễu, nhưng 2 cấu hình tốt nhất (`full`, `+entropy`) có 448² nhỉnh hơn 224² **có ý nghĩa thống kê** (p<0.02) — cần nêu rõ giới hạn này, không nói "224² luôn đủ" nữa.
+>
+> **Width 448 vs 512 (thí nghiệm bổ sung):** 448 tốt hơn 512 có ý nghĩa thống kê (p=0,0387) — củng cố quyết định `width=448`.
+>
+> **Bias nguồn RAT vẫn tồn tại sau làm sạch nhãn** (Δacc −6% đến −12,5%, nhất quán mọi model/seed, cả detect lẫn phân loại họ) — hạn chế thật của đặc trưng ảnh byte, ghi rõ trong báo cáo.
+>
+> **Nhánh mới (2026-08-02→06, chưa có trong báo cáo tổng hợp):** phân loại hành vi multi-label (6 nhãn, thuần MalwareBazaar) — thu thập/gán nhãn 9.384 mẫu xong (4 nguồn: ClarAVy/Triage/Capa/VT, có bảng độ tin cậy), **chưa sinh ảnh + chưa train**. Chi tiết: `docs/EXPERIMENT_BEHAVIOR.md`.
+>
+> Còn lại: (tùy chọn) XAI Grad-CAM, robustness FGSM (S6b — chưa làm); train nhánh hành vi ở trên.
 
 - [x] Khung dự án & tài liệu
 - [x] Khảo sát SOTA (`docs/SOTA_2026.md`)
@@ -143,9 +162,14 @@ DATN/
 - [x] EDA + chốt `image_width=448` + lọc outlier + kiểm tra bias (S1.4)
 - [x] Pipeline PE thô → ảnh 3 kênh
 - [x] Dataset/DataLoader + split chống rò rỉ
-- [x] Huấn luyện + lưới hợp nhất 5×3 (2 kết luận) — 54/54 run, xem `docs/EXPERIMENTS.md` §2
-- [x] Đánh giá & so sánh + kiểm tra bias nguồn (S6.2) — temporal không khả thi (dữ liệu thiếu), đã ghi giới hạn
-- [ ] (Phụ) phân loại họ + (tùy chọn) XAI/robustness
-- [ ] Viết báo cáo DATN
+- [x] Huấn luyện + lưới hợp nhất 5×3 (2 kết luận) — 54/54 run (nhãn sạch), xem `docs/EXPERIMENTS.md` §2
+- [x] Đánh giá & so sánh + kiểm tra bias nguồn (S6.2)
+- [x] Kiểm chứng & làm sạch nhãn toàn dataset bằng VirusTotal + ClamAV (S6.3) → `labels_clean.csv`, `docs/LABEL_VERIFICATION.md`
+- [x] Train lại TẤT CẢ trên nhãn sạch (detect 12 run + lưới 54 run) + thí nghiệm width 448 vs 512 (3 run)
+- [x] (Phụ 1) phân loại họ (16 lớp, tách sub-family RAT — Phương án B, `docs/EXPERIMENT_FAMILY.md`) — 9/9 run
+- [x] Viết báo cáo tổng hợp DATN → `reports/BAO_CAO_TONG_HOP.md`
+- [ ] (Phụ 2) phân loại hành vi multi-label — dữ liệu xong, chưa sinh ảnh/train (`docs/EXPERIMENT_BEHAVIOR.md`)
+- [ ] (Tùy chọn) XAI Grad-CAM, robustness FGSM (S6b)
+- [ ] Dashboard bàn giao model (xem `docs/MODEL_HANDOFF.md` — chưa cập nhật theo tiến độ mới nhất)
 
-> Lộ trình: `docs/ROADMAP.md` · Task: `docs/BACKLOG.md` · Thí nghiệm: `docs/EXPERIMENTS.md` · Môi trường: `docs/ENVIRONMENT.md` · SOTA: `docs/SOTA_2026.md`.
+> Lộ trình: `docs/ROADMAP.md` · Task: `docs/BACKLOG.md` · Thí nghiệm: `docs/EXPERIMENTS.md` · Môi trường: `docs/ENVIRONMENT.md` · SOTA: `docs/SOTA_2026.md` · Báo cáo: `reports/BAO_CAO_TONG_HOP.md`.

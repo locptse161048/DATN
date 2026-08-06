@@ -77,6 +77,43 @@ Mỗi dòng = một **(cấu hình × độ phân giải)** (15 dòng), giá tr�
 
 > Hai kết luận này là **hai đóng góp chính (co-primary)** của DATN, nay đến từ **cùng một bảng** thay vì hai thí nghiệm rời. **Kết luận 2 (độ phân giải) mạnh và đầy đủ bằng chứng thống kê; Kết luận 1 (kênh) có xu hướng đúng hướng nhưng cần nêu rõ giới hạn thống kê ở n=3 seed trong báo cáo DATN** — có thể cân nhắc chạy thêm seed nếu cần củng cố Kết luận 1.
 
+### Cập nhật 2026-07-30 — huấn luyện lại TOÀN BỘ lưới trên nhãn sạch (full VirusTotal scan)
+
+Sau khi làm sạch nhãn toàn dataset (`labels_clean.csv`, xem `docs/LABEL_VERIFICATION.md`), cả lưới 5×3 được **train lại từ đầu trên `sweep_clean_{train,val,test}.csv`** — **54/54 run** (45 ResNet50 + 9 ConvNeXt-Tiny), 3 seed (42/123/2026), script `scripts/run_sweep_clean.ps1` (~19.4 giờ, không lỗi). Bảng dưới **thay thế bảng nhãn gốc ở trên làm số liệu chính thức** của đồ án (các run nhãn gốc đã xoá sau khi có kết quả sạch). Tổng hợp: `python scripts/analyze_grid.py` → `results/metrics/grid_{resnet50,convnext_tiny}_clean.csv` + `grid_resolution_ttest_clean.csv` + `results/figures/pareto_accuracy_vs_cost_clean.png`.
+
+**ResNet50 (45/45 run, nhãn sạch):**
+
+| Config × Size | Accuracy | Precision | Recall | F1 | ROC-AUC | Thời gian/epoch | GPU mem đỉnh | FLOPs (GMACs) |
+|---------------|:--------:|:---------:|:------:|:--:|:-------:|:---------------:|:------------:|:-------------:|
+| gray1 × 224   | 0.9677 ± 0.0037 | 0.9732 ± 0.0063 | 0.9823 ± 0.0035 | 0.9777 ± 0.0025 | 0.9905 ± 0.0013 | 35.3s | 707 MB | 4.05 |
+| gray1 × 336   | 0.9708 ± 0.0057 | 0.9861 ± 0.0065 | 0.9733 ± 0.0048 | 0.9796 ± 0.0039 | 0.9927 ± 0.0008 | 52.0s | 1125 MB | 9.27 |
+| gray1 × 448   | 0.9657 ± 0.0025 | 0.9795 ± 0.0046 | 0.9729 ± 0.0062 | 0.9761 ± 0.0018 | 0.9882 ± 0.0023 | 80.8s | 1703 MB | 16.21 |
+| gray×3 × 224  | 0.9663 ± 0.0042 | 0.9825 ± 0.0038 | 0.9705 ± 0.0020 | 0.9765 ± 0.0029 | 0.9908 ± 0.0011 | 35.2s | 712 MB | 4.13 |
+| gray×3 × 336  | 0.9654 ± 0.0032 | 0.9783 ± 0.0023 | 0.9737 ± 0.0069 | 0.9760 ± 0.0024 | 0.9893 ± 0.0030 | 53.4s | 1136 MB | 9.45 |
+| gray×3 × 448  | 0.9663 ± 0.0051 | 0.9821 ± 0.0021 | 0.9709 ± 0.0053 | 0.9765 ± 0.0036 | 0.9897 ± 0.0029 | 84.5s | 1722 MB | 16.53 |
+| +entropy × 224 | 0.9671 ± 0.0044 | 0.9788 ± 0.0114 | 0.9756 ± 0.0061 | 0.9772 ± 0.0028 | 0.9899 ± 0.0036 | 35.4s | 710 MB | 4.13 |
+| +entropy × 336 | 0.9705 ± 0.0021 | 0.9841 ± 0.0026 | 0.9748 ± 0.0056 | 0.9795 ± 0.0016 | 0.9915 ± 0.0024 | 52.2s | 1137 MB | 9.45 |
+| **+entropy × 448 ★** | 0.9765 ± 0.0021 | 0.9869 ± 0.0020 | 0.9803 ± 0.0014 | 0.9836 ± 0.0015 | 0.9947 ± 0.0001 | 85.2s | 1723 MB | 16.53 |
+| +ascii × 224  | 0.9691 ± 0.0068 | 0.9758 ± 0.0015 | 0.9815 ± 0.0084 | 0.9786 ± 0.0048 | 0.9918 ± 0.0022 | 35.5s | 710 MB | 4.13 |
+| +ascii × 336  | 0.9702 ± 0.0103 | 0.9822 ± 0.0089 | 0.9764 ± 0.0054 | 0.9793 ± 0.0071 | 0.9874 ± 0.0116 | 52.1s | 1137 MB | 9.45 |
+| +ascii × 448  | 0.9634 ± 0.0045 | 0.9887 ± 0.0025 | 0.9603 ± 0.0069 | 0.9743 ± 0.0032 | 0.9920 ± 0.0027 | 87.5s | 1723 MB | 16.53 |
+| full × 224    | 0.9657 ± 0.0005 | 0.9856 ± 0.0042 | 0.9666 ± 0.0036 | 0.9760 ± 0.0003 | 0.9923 ± 0.0010 | 35.3s | 710 MB | 4.13 |
+| full × 336    | 0.9725 ± 0.0051 | 0.9794 ± 0.0111 | 0.9827 ± 0.0065 | 0.9810 ± 0.0034 | 0.9925 ± 0.0046 | 52.7s | 1137 MB | 9.45 |
+| full × 448    | 0.9762 ± 0.0026 | 0.9901 ± 0.0034 | 0.9768 ± 0.0049 | 0.9834 ± 0.0018 | 0.9956 ± 0.0014 | 82.7s | 1723 MB | 16.53 |
+
+**ConvNeXt-Tiny (9/9 run, nhãn sạch, trục độ phân giải):**
+
+| Config × Size | Accuracy | Precision | Recall | F1 | ROC-AUC | Thời gian/epoch | GPU mem đỉnh | FLOPs (GMACs) |
+|---------------|:--------:|:---------:|:------:|:--:|:-------:|:---------------:|:------------:|:-------------:|
+| full × 224    | 0.9722 ± 0.0047 | 0.9861 ± 0.0017 | 0.9752 ± 0.0077 | 0.9806 ± 0.0034 | 0.9952 ± 0.0006 | 39.1s | 904 MB | 4.46 |
+| **full × 336 ★** | 0.9756 ± 0.0021 | 0.9850 ± 0.0024 | 0.9811 ± 0.0012 | 0.9831 ± 0.0015 | 0.9937 ± 0.0020 | 58.2s | 1472 MB | 9.88 |
+| full × 448    | 0.9756 ± 0.0044 | 0.9904 ± 0.0012 | 0.9756 ± 0.0049 | 0.9830 ± 0.0031 | 0.9946 ± 0.0019 | 92.0s | 2294 MB | 17.85 |
+
+**Kiểm định thống kê (paired t-test theo seed trên F1, nhãn sạch, `results/metrics/grid_resolution_ttest_clean.csv`):**
+- **13/15 cặp (ResNet50) và 3/3 cặp (ConvNeXt-Tiny) vẫn có p>0.05 → tương đương trong nhiễu**, giữ nguyên tinh thần Kết luận 2.
+- **2 ngoại lệ mới, cả hai đều ở ResNet50 và đều là 224² vs 448²:** `full` (p=0.0156, 448² cao hơn có ý nghĩa, Δ F1 = +0.0074) và `+entropy` (p=0.0152, 448² cao hơn có ý nghĩa, Δ F1 = +0.0065). Đáng chú ý: đây chính là **2 cấu hình kênh tốt nhất** của lưới (F1 cao nhất bảng). So với dữ liệu nhãn gốc trước đây (chỉ 1/15 cặp có ý nghĩa, rơi vào cấu hình phụ `gray×3`), lần này ngoại lệ rơi đúng vào cấu hình composite tốt nhất — **Kết luận 2 cần nêu rõ giới hạn này** trong báo cáo: 224² vẫn tương đương 336²/448² ở phần lớn cấu hình (kể cả `full` 224² vs 336², p=0.116), nhưng với cấu hình khuyến nghị triển khai (`full`), **448² nhỉnh hơn 224² có ý nghĩa thống kê** (dù chênh lệch tuyệt đối nhỏ, +0.74 điểm % F1).
+- **Khuyến nghị triển khai (cập nhật):** ưu tiên accuracy tối đa trên `full` → chọn **448²**; ưu tiên chi phí thấp và chấp nhận chênh ~0.7 điểm % F1 → **224²** vẫn hợp lý (rẻ hơn ~2.3×). Không còn tuyệt đối hoá "224² luôn đủ" như kết luận trên nhãn gốc.
+
 ---
 
 ## 3. Ảnh 3-kênh composite — định nghĩa & cách tạo
@@ -185,6 +222,57 @@ Luận điểm mạnh nhất không phải "224 chính xác hơn" mà là **"224
 - **Bằng chứng EDA (`scripts/eda.py`):** "width ứng viên → % ảnh cao ≥ 448": 128→76.3%, 256→66%, 384→57.2%, **448→~52%**, 512→48.3%. Nếu chỉ tối ưu %ảnh đủ cao, script gợi ý width=128; ta **cố ý chọn 448** để mọi resize trong sweep là thu nhỏ thật. Chi tiết: `docs/DATASET_PIPELINE.md` §3.
 - **`image_width = 448`** (= độ phân giải lớn nhất của sweep) → native width = 448 → resize 224/336 là thu nhỏ THẬT, về 448 không resample.
 - File < 4 KB bị loại; file > 30 MB chỉ đọc 30 MB đầu (`configs/data.yaml`).
+
+## 9b. Thí nghiệm bổ sung C — Width native 224 vs 448 vs 512 (detect) *(thêm 2026-07-29, mở rộng 224 ngày 2026-08-02)*
+
+**Mục đích:** kiểm chứng lựa chọn `image_width=448` đã chốt ở §9. Câu hỏi: **width native** của việc cuộn byte thành ảnh (224 / 448 / 512) ảnh hưởng thế nào tới phát hiện — rộng hơn (512) có thêm chi tiết, hẹp hơn (224) có cô đặc texture, hay 448 là điểm cân bằng? Đây là bằng chứng **cùng hướng với Kết luận 2** (tăng độ phân giải không thêm thông tin có ý nghĩa nhưng tốn chi phí) — nhưng thử ở **chiều width của pipeline**, không phải chỉ resize.
+
+**Vì sao đáng tin (không phải bẫy trivial):** cả ba đều được **sinh lại từ chuỗi byte** ở đúng `image_width` native (224/448/512), rồi train ở đúng độ phân giải đó (không upscale). So sánh 3 native thật với nhau → khác biệt phản ánh **đúng chiều width**.
+
+> **Phân biệt với ô lưới `full @224` ở §1–2:** ô lưới đó là **native-448 rồi resize về 224**. Nhánh 224 ở đây là **native-width 224 thật** (`data/processed_w224`, train ở 224, không resize) → là biến khác hẳn.
+
+**Thiết kế (công bằng tuyệt đối):**
+
+| Yếu tố | Ô 224 (mới) | Ô 448 (đối chứng) | Ô 512 |
+|--------|-------------|-------------------|-------|
+| Model | ResNet50 | ResNet50 | ResNet50 |
+| Kênh | `full` | `full` | `full` |
+| Split (mẫu) | **cùng `sweep_clean`** | `sweep_clean` | `sweep_clean` |
+| Task | detect nhị phân | detect nhị phân | detect nhị phân |
+| Native width | **224** | 448 | 512 |
+| `img_size` | **224** | 448 | 512 |
+| Seed | 42, 123, 2026 | 42, 123, 2026 | 42, 123, 2026 |
+| batch / epoch / augment / lr | **giữ nguyên** (batch=8) | giữ nguyên | giữ nguyên |
+
+Chỉ đổi **đúng một biến**: width native (kéo theo `img_size`). Ô 448 = `full @448` của lưới sạch (`sweep_resnet50_full_448_*_clean`); ô 512 = `configs/sweep_w512_resnet50_full_512_s{42,123,2026}.yaml`; ô 224 = `configs/sweep_w224_resnet50_full_224_s{42,123,2026}.yaml`.
+
+**Pipeline ảnh (sinh trong VM Kali cô lập):**
+`python3 scripts/preprocess_width_experiment.py --width 512 --sizes 512` → `data/processed_w512/512/…`; và **mới**: `--width 224 --sizes 224` → `data/processed_w224/224/{sha[:2]}/{sha}.png`. Chỉ ảnh PNG + CSV rời VM, không mang PE thô sang host.
+
+**Đặt tên run:** `sweep_w{224,512}_resnet50_full_{224,512}_s{42,123,2026}`.
+
+**Output:** thêm **một dòng "512" ngay dưới dòng "full @448"** trong bảng §2 (cùng cột metrics + cột chi phí) → đọc ngang thấy luôn "512 được thêm bao nhiêu accuracy / tốn thêm bao nhiêu thời gian-mem". Kèm **mean±std 3 seed + kiểm định** (paired t-test trên seed) như §6.
+
+**⚠ Trước khi train — điểm phải kiểm:**
+1. **channel_stats riêng mỗi width:** mỗi native width có phân bố pixel per-channel khác → tính lại stats trên tập train tương ứng, trỏ config sang bản đúng:
+   - 512: `python scripts/compute_channel_stats.py --split data/interim/sweep_clean_train.csv --image-root data/processed_w512 --img-size 512 --ignore-image-path --out data/interim/channel_stats_w512.json`
+   - **224 (mới):** `python scripts/compute_channel_stats.py --split data/interim/sweep_clean_train.csv --image-root data/processed_w224 --img-size 224 --ignore-image-path --out data/interim/channel_stats_w224.json`
+   - `--ignore-image-path` là **bắt buộc** vì cột `image_path` trong `sweep_clean` trỏ ảnh native-448.
+2. **VRAM:** 512² ≈ 1.3× activation của 448²; 224² thì nhẹ hơn nhiều. Nếu OOM ở 512 trên RTX 4060 8GB, giảm `batch_size` 8→6/4 (ghi rõ trong log để không nhầm là hiệu ứng width).
+
+**Kết quả (224/448/512: hoàn tất 2026-08-02, đủ 3/3 seed cả 3 nhánh):**
+
+| Width | F1 (mean±std, 3 seed) | Thời gian/epoch | GPU mem đỉnh | GMACs |
+|-------|:----------------------:|:----------------:|:------------:|:-----:|
+| **224 (native, mới)** | 0.9769 ± 0.0063 | **36.7s (rẻ nhất, −56%)** | **710 MB (−59%)** | **4.13 (−75%)** |
+| 448 (đối chứng) | **0.9834 ± 0.0018** | 82.7s | 1723 MB | 16.53 |
+| 512 | 0.9809 ± 0.0023 | 96.3s (+16%) | 2126 MB (+23%) | 21.59 (+31%) |
+
+**Paired t-test 448 vs 512 (theo seed, trên F1):** t=4.93, **p=0.0387 (<0.05) → 448 cao hơn 512 có ý nghĩa thống kê** (mean_diff=+0.0025), KHÔNG chỉ "tương đương". 512 vừa đắt hơn 16–31% chi phí vừa cho F1 thấp hơn có ý nghĩa.
+
+**Paired t-test 224 vs 448 (theo seed, trên F1):** t=−1.47, **p=0.280 (>0.05) → KHÔNG có ý nghĩa thống kê** (mean_diff=−0.0065, độ lệch chuẩn 224 cũng lớn hơn hẳn — 0.0063 so với 0.0018 của 448, tức 224 native dao động giữa seed nhiều hơn). Tức là **224-native tương đương thống kê với 448** dù rẻ hơn rất nhiều (thời gian/epoch −56%, GPU mem −59%, GMACs −75%).
+
+**Kết luận tổng hợp cả 3 nhánh (224/448/512):** bức tranh không đối xứng quanh 448 — hẹp lại (224) thì **không mất gì có ý nghĩa** (p=0.280) trong khi rẻ đi rất nhiều, còn mở rộng ra (512) thì **mất có ý nghĩa** (p=0.0387) mà còn đắt hơn. Nói cách khác, lợi ích biên của việc tăng width **giảm dần rồi đảo chiều** sau 448 — không có bằng chứng nào cho thấy cần vượt qua 448; thậm chí 224-native là ứng viên đáng cân nhắc nếu ưu tiên chi phí tối đa, miễn chấp nhận độ lệch chuẩn giữa seed cao hơn (kém ổn định hơn 448). Đây là bằng chứng bổ sung, độc lập với Kết luận 2 (vốn so sánh RESIZE từ ảnh native-448 xuống 224/336), càng củng cố lựa chọn `image_width=448` làm điểm cân bằng hợp lý — không phải vì 448 là điểm tối ưu tuyệt đối, mà vì nó nằm trong vùng "đủ tốt, đủ ổn định" trước khi lợi ích biên đảo chiều.
 
 ## 10. Đặt tên run & phạm vi
 - Mỗi ô: `{dataset}_{model}_{config}_{size}_s{seed}_{ngày}` (vd `detect_resnet50_full_224_s1_20260629`).

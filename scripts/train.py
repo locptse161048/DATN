@@ -28,7 +28,7 @@ from src.utils.config import load_config, get                 # noqa: E402
 from src.utils.logger import get_logger                       # noqa: E402
 from src.utils.seed import set_seed                           # noqa: E402
 from src.evaluation.metrics import (compute_metrics, save_evaluation_report,  # noqa: E402
-                                    plot_training_curves)
+                                    plot_training_curves, CLASS_NAMES)
 
 
 def make_loaders(cfg, logger):
@@ -66,15 +66,19 @@ def class_weights(train_ds, num_classes, device):
 
 @torch.no_grad()
 def predict(model, loader, device):
-    """Trả về (y_true, y_pred, y_prob) dạng list — dùng cho metrics/plots."""
+    """Trả về (y_true, y_pred, y_prob) dạng list — dùng cho metrics/plots.
+
+    y_prob: nhị phân (2 lớp) → 1D P(class=1); đa lớp (vd 16 họ, S5.4) → list[list]
+    softmax đủ mọi lớp (compute_metrics tự nhận diện qua shape).
+    """
     model.eval()
     ys, ps, probs = [], [], []
     for x, y in loader:
         x = x.to(device, non_blocking=True)
         out = model(x)
-        prob = torch.softmax(out, dim=1)[:, 1]
+        prob = torch.softmax(out, dim=1)
         ps += out.argmax(1).cpu().tolist()
-        probs += prob.cpu().tolist()
+        probs += (prob[:, 1] if out.shape[1] == 2 else prob).cpu().tolist()
         ys += y.tolist()
     return ys, ps, probs
 
@@ -183,11 +187,17 @@ def main():
     # Đánh giá cuối cùng trên TEST set bằng checkpoint tốt nhất + xuất đồ thị (S6.1)
     fig_dir = run_dir / "figures"
     plot_training_curves(history, fig_dir / "training_curves.png")
+    (run_dir / "history.json").write_text(
+        json.dumps(history, indent=2, ensure_ascii=False))  # per-epoch, dùng cho so sánh chéo run
 
     ckpt = torch.load(run_dir / "best.pt", map_location=device, weights_only=False)
     model.load_state_dict(ckpt["model_state"])
     ys, ps, probs = predict(model, test_ld, device)
-    test_metrics = save_evaluation_report(ys, ps, probs, fig_dir, prefix="test")
+    class_map_path = get(cfg, "data.class_map", None)
+    class_names = (json.loads(Path(class_map_path).read_text(encoding="utf-8"))["classes"]
+                  if class_map_path else CLASS_NAMES)
+    test_metrics = save_evaluation_report(ys, ps, probs, fig_dir, prefix="test",
+                                          class_names=class_names)
     logger.info("Test (best ep %d) acc=%.4f f1=%.4f auc=%.4f | figures: %s",
                 best_ep, test_metrics["acc"], test_metrics["f1"],
                 test_metrics["roc_auc"], fig_dir)

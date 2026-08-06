@@ -22,7 +22,9 @@ cho model pretrained ImageNet (in_chans=3).
 from __future__ import annotations
 
 import numpy as np
-from skimage.filters.rank import entropy as rank_entropy
+# Lưu ý: KHÔNG import skimage ở cấp module. Nó chỉ cần cho entropy_channel (bản 2D
+# CŨ, không dùng trong pipeline mặc định) -> import lười bên trong hàm đó, để module
+# chạy được trên máy không cài skimage (vd Kali) mà pipeline byte-based vẫn hoạt động.
 
 ENTROPY_WINDOW = 9            # (cũ) cửa sổ entropy 2D trên ảnh — giữ để so sánh
 BYTE_ENTROPY_WINDOW = 256     # cửa sổ byte liên tiếp cho entropy 1D (mặc định)
@@ -68,6 +70,7 @@ def byte_entropy_channel(gray: np.ndarray,
 
 def entropy_channel(gray: np.ndarray, window: int = ENTROPY_WINDOW) -> np.ndarray:
     """(CŨ, để so sánh) Entropy 2D trên ẢNH, cửa sổ window×window → uint8 cùng H×W."""
+    from skimage.filters.rank import entropy as rank_entropy  # import lười: chỉ hàm này cần
     footprint = np.ones((window, window), dtype=np.uint8)
     gray = np.ascontiguousarray(gray, dtype=np.uint8).copy()
     e = rank_entropy(gray, footprint)

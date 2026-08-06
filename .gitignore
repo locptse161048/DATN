@@ -1,8 +1,6 @@
-# Data (nặng, không commit)
-data/raw/
-data/interim/
-data/processed/
-data/external/
+# Data (nặng, không commit) — bắt mọi thư mục con hiện tại/tương lai (processed, processed_w224,
+# processed_w512, processed_behavior, raw, interim, external...)
+data/
 *.bytes
 *.asm
 
@@ -10,6 +8,15 @@ data/external/
 *.tar.gz
 *.zip
 *.7z
+
+# Bundle bàn giao dashboard/VT — giữ README/config/script nhỏ, loại checkpoint (*.pt đã chặn ở dưới)
+# và phần data CSV thô đi kèm (vt_scan_handoff đóng gói cả hash-list để nhờ quét VT).
+vt_scan_handoff/data/
+
+# 2 file zip tên ngẫu nhiên ở gốc repo (26MB each) — bản nén trùng lặp của
+# dashboard_handoff/ và dashboard_handoff_family/ đã giải nén sẵn, không cần commit thêm.
+/zi0DbHCG
+/zivQTp4Q
 
 # Model / logs
 results/checkpoints/
@@ -21,6 +28,10 @@ experiments/
 *.pt
 *.ckpt
 
+# Office (bản .docx của báo cáo — nguồn chân lý là .md; docx export thủ công, không commit)
+*.docx
+~$*
+
 # Python
 __pycache__/
 *.py[cod]
@@ -28,8 +39,12 @@ __pycache__/
 venv/
 env/
 datn-env/
+claravy-env/
 .ipynb_checkpoints/
 .pytest_cache/
+
+# Repo con đã clone (công cụ ngoài, không phải code của đồ án)
+claravy-src/
 
 # OS / IDE
 .DS_Store

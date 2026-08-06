@@ -32,6 +32,7 @@
 - **Kết quả chính:** hệ thống hóa các phương pháp sinh ảnh (grayscale, RGB, Hilbert, entropy...), chỉ ra gap: thiếu chuẩn hóa cách sinh ảnh, thiếu benchmark detection (đa số làm family classification trên Malimg/BIG2015), thiếu đánh giá robustness.
 - **Quyết định liên quan:** mục 3 CLAUDE.md — ghi chú "bài toán phát hiện dựa trên ảnh không có benchmark ảnh chuẩn".
 - **Vì sao phù hợp:** dùng làm khung viết chương Related Work của báo cáo; đồng thời là bằng chứng cho luận điểm "không có benchmark chuẩn nên độ tin cậy dựa vào phương pháp chặt" — đúng lập trường của đồ án. Các gap survey chỉ ra (detection trên PE thô, chống bias) chính là đóng góp của đồ án.
+- **Dẫn chứng robustness (Section 9, Trang 33–35):** phần tấn công đối kháng của survey này được trích chi tiết ở **§5.7** (adversarial examples · AMGmal slack-area · COPYCAT/Jigsaw backdoor).
 
 ### 1.3. EMBER: An Open Dataset for Training Static PE Malware ML Models (Anderson & Roth, 2018)
 - **Citation:** H. S. Anderson, P. Roth, "EMBER: An Open Dataset for Training Static PE Malware Machine Learning Models," arXiv:1804.04637, 2018.
@@ -317,6 +318,16 @@ Không có paper nào "chứng minh 448 tối ưu" — và cũng không có con 
 
 ---
 
+### 5.7. Robustness & tấn công đối kháng trên bộ phát hiện ảnh-malware (nhánh nâng cao) *(bổ sung từ ghi chú khảo sát của nhóm, 2026-08-05)*
+- **Nguồn:** Survey 1.2 (Aghakhani et al. 2025, arXiv:2505.07574), **Section 9 "Open Challenges and Future Directions"** — cùng các kỹ thuật tấn công survey dẫn lại.
+- **Dẫn chứng cấp trang (từ survey §9):**
+  - **Adversarial examples (Trang 33, đoạn 1):** model phát hiện mã độc bằng ảnh **rất dễ bị lừa bởi nhiễu nhỏ (δ)** biến ảnh gốc thành ảnh đối kháng → accuracy cao trên test **không** đảm bảo bền vững.
+  - **Evasion giữ nguyên chức năng — AMGmal (Trang 34, đoạn 2):** kẻ tấn công chỉnh **vùng trống (slack area)** của file PE để tạo ảnh đối kháng, **tỉ lệ né >60%** mà **vẫn giữ chức năng độc hại** → tấn công khả thi thực tế, không phá file.
+  - **Backdoor / ghép ảnh — COPYCAT & Jigsaw Puzzle (Trang 34–35):** không chỉ sửa ảnh mà **chèn/ghép đoạn ảnh đối kháng hoặc trigger backdoor vào cuối file** để lừa phân loại.
+- **Quyết định liên quan:** biện minh **nhánh nâng cao robustness (FGSM)** — CLAUDE.md mục 3; và củng cố việc **đọc toàn bộ PE giữ header + layout row-major** (tấn công nhắm slack area/đuôi file → cần biết offset byte nào ảnh hưởng ảnh).
+- **Vì sao phù hợp:** (1) đặt accuracy cao của đồ án vào đúng bối cảnh — *cao ≠ bền* → nêu ở threats-to-validity; (2) là điểm khởi đầu văn liệu nếu làm nhánh robustness (thử FGSM + tấn công slack-area, đo tỉ lệ né); (3) kết hợp XAI (5.5) soi vùng model dựa vào → lộ điểm dễ bị tấn công.
+- ⚠ **Cần kiểm PDF trước khi đưa vào báo cáo:** tên thuật toán (AMGmal, COPYCAT, Jigsaw Puzzle) và số trang lấy từ ghi chú đọc của thành viên (`File_Bao_note.docx`); đối chiếu bản arXiv:2505.07574 và trích nguyên văn.
+
 ## 6. Bảng tra: quyết định → paper
 
 | Quyết định trong CLAUDE.md | Paper cơ sở |
@@ -345,6 +356,7 @@ Không có paper nào "chứng minh 448 tối ưu" — và cũng không có con 
 | ConvNeXt-Tiny + CNN thuận sweep resolution | 5.4 Liu 2022 |
 | ResNet50 làm backbone tham chiếu cho lưới ablation | 5.6 Wightman 2021 · Pleiss 2017 · 1.4 Nie 2024 |
 | XAI Grad-CAM/HiResCAM | 5.5 Selvaraju 2017 · Draelos 2020 |
+| Nhánh robustness/adversarial (FGSM tùy chọn) + threats-to-validity "cao ≠ bền" | 5.7 survey §9 (AMGmal · COPYCAT · Jigsaw) |
 
 ## 7. Gap còn lại — quyết định CHƯA có cơ sở trích dẫn (rà soát toàn bộ .md, 2026-07-05)
 
@@ -389,4 +401,4 @@ Các paper sau **không có PDF mở** (paywall Elsevier/Wiley): Chaganti 2022 (
 ## Ghi chú khi viết báo cáo
 - Các con số accuracy 99%+ trên Malimg/BIG2015 (2.3, 5.2, 5.3) cần trích kèm caveat: dataset family-classification, không có benign, có nguy cơ bias theo TESSERACT/Arp — không so trực tiếp với kết quả detection của đồ án.
 - Link đã kiểm tra qua search 2026-07-03; DOI/arXiv là link ổn định, ưu tiên dùng trong báo cáo.
-- Còn thiếu (research bổ sung nếu cần): paper riêng về augmentation cho ảnh malware; robustness FGSM (nếu làm nhánh tùy chọn); citation cho ngưỡng 4 KB/30 MB (hiện là quyết định thực dụng từ EDA, có thể biện minh bằng phân bố kích thước file trong labels.csv thay vì paper).
+- Còn thiếu (research bổ sung nếu cần): paper riêng về augmentation cho ảnh malware; ~~robustness FGSM~~ (**nay đã có cơ sở ở §5.7** — bằng chứng từ survey §9: AMGmal/COPYCAT/Jigsaw); citation cho ngưỡng 4 KB/30 MB (hiện là quyết định thực dụng từ EDA, có thể biện minh bằng phân bố kích thước file trong labels.csv thay vì paper).

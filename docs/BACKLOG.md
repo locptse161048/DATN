@@ -133,15 +133,35 @@ Nguồn chân lý cho tiến độ dự án. Mỗi task **gọn trong một phi�
   DenseNet121 tốt nhất mọi chỉ số; 4 model đều sát nhau (F1 0.973–0.977) — pipeline ổn định.
 - **Phụ thuộc:** S5.2  ·  **Ước lượng:** 1–2 ngày (GPU).
 
-### S5.4 — Phân loại họ mã độc (nhánh phụ) `[P2]` `TODO`
-> Kế hoạch chi tiết: **`docs/EXPERIMENT_FAMILY.md`**. Dữ liệu: `labels.csv` (malware). **Phương án C:** tách bucket "RAT" (hành vi, không phải họ) thành các họ RAT thật → phân loại ~20 họ cùng mức family. Reuse ảnh 3 kênh @224.
-- **S5.4a — Chuẩn hóa & tách nhãn:** lọc `label=1`; **tách RAT-subfamily từ path**; gộp alias (Heodo→Emotet, njrat→NjRat); **ngưỡng ≥150 + cap MAX_PER_CLASS=1000** (seed) → `labels_family.csv` + `family_map.json` (~20 lớp, imbalance ~6.7:1). *(0.5–1 ngày)*
-- **S5.4b — Split họ:** `make_split_family.py` — **stratified theo họ, KHÔNG group theo subfamily** (group subfamily sẽ khiến lớp không học được); dedup SHA-256; (tùy chọn) cụm near-dup ssdeep/TLSH + `channel_stats_family.json`. *(0.5–1 ngày)*
-- **S5.4c — Train:** `configs/family_{model}_224.yaml`, `num_classes≈20`, class_weights/sampler, ≥3 seed (model tốt nhất từ S5.3). *(1–2 ngày GPU)*
-- **S5.4d — Đánh giá:** bảng per-class + **macro/weighted-F1 + top-3 + confusion matrix** + phân tích lỗi → `reports/experiment_family.md`. *(0.5 ngày)*
-- **S5.4e — Bảng family→behavior** (đối chiếu Malpedia/MITRE). *(0.25 ngày)*
-- **DoD:** metric chính = **macro-F1** (KHÔNG dùng accuracy làm chính); nêu rõ giới hạn near-duplicate & nhãn RAT-builder; kiểm tra bias nguồn.
-- **Phụ thuộc:** S5.2, S2.3  ·  **Ước lượng:** ~3–4 ngày.
+### S5.4 — Phân loại họ mã độc (nhánh phụ) `[P2]` `DONE`
+> Kế hoạch chi tiết: **`docs/EXPERIMENT_FAMILY.md`**. Dữ liệu: `labels_clean.csv` (malware, nhãn sạch). **CHỐT Phương án B** (thay cho Phương án C ~20 lớp ghi ở bản kế hoạch cũ): tách RAT-collection thành **sub-family RAT thật** (theo thư mục builder, ngưỡng ≥150 mẫu) đặt ngang hàng họ figshare/Bazaar → **16 lớp** (8 figshare/Bazaar + 8 sub-family RAT). Cap `MAX_PER_CLASS` giảm mất cân bằng thô 29:1. Reuse ảnh 3 kênh @224.
+- **S5.4a — Chuẩn hóa & tách nhãn:** lọc `label=1`; tách RAT-subfamily từ path; gộp alias (Heodo→Emotet, njrat→NjRat) → 16 lớp. ✓
+- **S5.4b — Split họ:** stratified theo họ; dedup SHA-256 → `data/interim/family_split_{train,val,test}.csv` = **5.375 / 1.147 / 1.166** (tổng **7.688** mẫu, sau cap) + `channel_stats_family.json`. ✓
+- **S5.4c — Train:** `configs/family_{densenet121,resnet50,vgg16}_224_s{42,123,2026}.yaml`, `num_classes=16`, class_weights, 3 seed × 3 model = **9/9 run hoàn tất**. ✓
+- **S5.4d — Đánh giá (test set, mean±std qua 3 seed):**
+
+  | Model | Macro-F1 | Weighted-F1 | Accuracy | Top-3 Acc | Chi phí |
+  |---|:---:|:---:|:---:|:---:|---|
+  | **VGG16** | **0,8941±0,0059** | 0,9328±0,0035 | 0,9322±0,0035 | **0,9714±0,0021** | 54,4s/epoch, 134,3M tham số |
+  | DenseNet121 | 0,8911±0,0037 | 0,9324±0,0029 | 0,9322±0,0028 | 0,9683±0,0032 | **30,3s/epoch (rẻ nhất), 7,0M** |
+  | ResNet50 | 0,8822±0,0070 | 0,9254±0,0030 | 0,9257±0,0032 | 0,9680±0,0018 | 29,0s/epoch, 23,5M |
+
+  Cả 3 model sát nhau (macro-F1 chênh <1,2 điểm %); VGG16 nhỉnh nhất nhưng đắt ~4,5× DenseNet121 → **DenseNet121 hiệu quả nhất** (cùng kết luận với bài phát hiện nhị phân). Lỗi nhiều nhất: **Emotet** (F1≈0,65, nhầm sang NjRat 5/38 mẫu) và **RedLineStealer** (F1≈0,73) — biểu hiện khác của bias-theo-nguồn (2 họ đến từ 2 nguồn/2 nhóm hành vi khác nhau). ✓
+- **S5.4e — Bảng family→behavior:** `data/external/family_behavior.csv` (đối chiếu Malpedia/MITRE). ✓ — **lưu ý:** cách này đã được bổ sung bằng nhánh phân loại hành vi multi-label thật (huấn luyện trực tiếp, không chỉ suy từ bảng tra), xem `docs/EXPERIMENT_BEHAVIOR.md` (S5.5).
+- **DoD:** metric chính macro-F1 ✓; giới hạn near-dup & nhãn RAT-builder nêu rõ (`docs/EXPERIMENT_FAMILY.md`) ✓; kiểm tra bias nguồn ✓ (xem S6.2, bias RAT cũng xuất hiện ở bài này).
+- **Kết quả đầy đủ:** `reports/BAO_CAO_TONG_HOP.md` §6.
+- **Phụ thuộc:** S5.2, S2.3  ·  **Ước lượng thực tế:** ~1 ngày GPU (9 run @224, nhẹ).
+
+### S5.5 — Phân loại hành vi (multi-label, nhánh mới) `[P1]` `DOING`
+> Quyết định chi tiết: **`docs/EXPERIMENT_BEHAVIOR.md`** (cập nhật đến 2026-08-06). Độc lập với S5.4 (phân loại họ) — dự đoán **nhiều hành vi cùng lúc** (backdoor/stealer/loader/ransomware/banking-trojan/worm) từ ảnh byte, thay cho cách suy hành vi qua bảng tra tĩnh (`family_behavior.csv`, S5.4e).
+- **Dữ liệu:** thuần **MalwareBazaar** (9.384 mẫu) — nhãn từ 4 nguồn (ClarAVy=chính, Triage/Capa/VT=đối chiếu+đo độ tin cậy); đồng thuận ClarAVy↔Triage chỉ ~23% (Jaccard 20–45%/vai trò) → nhãn silver, 65% mẫu có ≥2 nguồn đồng ý (high-confidence). **DONE**: `data/interim/behavior_{hashlist,labels,claravy,confidence}.csv` + `behavior_split_{train,val,test}.csv`.
+- **Còn thiếu (chưa làm):**
+  1. Sinh ảnh 3 kênh cho `behavior_dataset` (Kali, `scripts/preprocess.py`) → `data/processed_behavior/224/`.
+  2. `channel_stats_behavior.json` trên train ảnh mới.
+  3. Chế độ `--multilabel` cho pipeline train (sigmoid + `BCEWithLogitsLoss` + `pos_weight` per-label + metrics per-label/macro-F1/mAP).
+  4. Train + báo cáo per-label, đối chiếu Capa.
+- **DoD:** ảnh sinh đủ cho 9.384 mẫu; train multi-label chạy được ≥3 seed; báo cáo per-label F1 + so sánh bản full vs high-confidence.
+- **Phụ thuộc:** S5.2, S2.3  ·  **Ước lượng còn lại:** ~2–3 ngày (sinh ảnh + code multilabel + train GPU).
 
 ---
 
@@ -158,6 +178,7 @@ Nguồn chân lý cho tiến độ dự án. Mỗi task **gọn trong một phi�
   - **Kết luận 1 (hàng, kênh):** thực tế `+entropy ≈ +ascii ≈ full > gray1 ≈ gray×3` (yếu hơn kỳ vọng `full` dẫn đầu tuyệt đối — `full` không luôn vượt `+entropy`/`+ascii` riêng lẻ). Chưa có kiểm định t-test chính thức cho trục kênh — chỉ là xu hướng quan sát được. Cần nêu rõ giới hạn n=3 seed trong báo cáo.
   - **Kết luận 2 (cột, độ phân giải):** paired t-test (trên F1, theo seed) 14/15 cặp size×kênh ở ResNet50 đều p>0.05 (ngoại lệ lẻ: `gray×3` 336² vs 448², p=0.047); kênh `full`: ResNet50 p=0.20/0.12/0.08, ConvNeXt-Tiny p=0.30/0.83/0.11 → accuracy tương đương thống kê giữa 3 size, trong khi chi phí tăng ×2.3–4× theo lý thuyết → **224² tối ưu, kết luận mạnh và đầy đủ bằng chứng trên gần như toàn lưới, không phụ thuộc kiến trúc.**
   - Ô F1 cao nhất thực tế: `full × 448` (ResNet50, F1=0.9823±0.0024), `full × 224` (ConvNeXt-Tiny, F1=0.9844±0.0031). Khuyến nghị triển khai vẫn là `full × 224` (ResNet50, F1=0.9755±0.0038) do Kết luận 2.
+- **⚠️ SIÊU CHÚ THÍCH:** kết quả trên là lần chạy đầu, **trên nhãn CŨ (chưa làm sạch)**. Sau S6.3 (làm sạch nhãn), lưới này được **train lại toàn bộ trên nhãn sạch** (xem S6.3b) — số liệu final dùng cho báo cáo DATN nằm ở S6.3b + `reports/BAO_CAO_TONG_HOP.md` §7, KHÔNG dùng số ở đây. Kết luận 2 (độ phân giải) đặc biệt khác: bản nhãn sạch phát hiện `full`/`+entropy` có 448² nhỉnh hơn 224² có ý nghĩa thống kê, khác kết luận "224² tối ưu tuyệt đối" ở đây.
 - **Phụ thuộc:** S5.2, S2.2b, S4.3  ·  **Ước lượng:** 3–4 ngày (GPU).
 
 ---
@@ -173,15 +194,31 @@ Nguồn chân lý cho tiến độ dự án. Mỗi task **gọn trong một phi�
 ### S6.2 — CLI evaluate + bảng so sánh + kiểm tra bias `[P1]` `DONE`
 - **Output:** `scripts/evaluate.py` — tải `best.pt` + config của 1 hoặc nhiều run, chạy lại inference trên test set, xuất `results/metrics/evaluate_summary.csv` (bảng so sánh model) + `results/metrics/bias_source.csv` (accuracy/F1 theo từng `source` trong test set).
 - **Usage:** `python scripts/evaluate.py --run experiments/<run>` (1 run) hoặc `--filter detect_` (nhiều run khớp tên).
-- **Kết quả kiểm tra bias NGUỒN (2026-07-11, test set, 4 model detect_*):** nhóm **RAT** (n=262/2183, toàn malware) tụt **8.4–9.1 điểm % accuracy** so với accuracy tổng thể ở **cả 4 model** (VGG16/ResNet50/DenseNet121/ConvNeXt-Tiny) — bias nhất quán, không phải nhiễu ngẫu nhiên. Các nguồn khác dao động trong ±5 điểm % (phần lớn n nhỏ, kém tin cậy hơn); `figshare` (n=1027, có cả 2 lớp) cao hơn tổng thể ~2.1–2.6 điểm %.
+- **Kết quả kiểm tra bias NGUỒN (2026-07-11, nhãn cũ, 4 model detect_*):** nhóm **RAT** (n=262/2183, toàn malware) tụt **8.4–9.1 điểm % accuracy** so với accuracy tổng thể ở **cả 4 model** (VGG16/ResNet50/DenseNet121/ConvNeXt-Tiny) — bias nhất quán, không phải nhiễu ngẫu nhiên. Các nguồn khác dao động trong ±5 điểm % (phần lớn n nhỏ, kém tin cậy hơn); `figshare` (n=1027, có cả 2 lớp) cao hơn tổng thể ~2.1–2.6 điểm %.
+- **Cập nhật sau train lại trên nhãn sạch (2026-07-28, full VirusTotal scan, 12 run = 4 model × 3 seed):** bias RAT **KHÔNG biến mất** — Δacc RAT dao động **-6.0% đến -12.5%** (trung bình ~-8.3%) ở **cả 12/12 run**, n mẫu RAT giảm nhẹ còn 242/2163 (một số RAT được xác nhận lại là benign qua VT). Tệ nhất: VGG16 seed 123 (-12.5%). Kết luận: làm sạch nhãn không xóa được bias nguồn RAT — đây là đặc trưng ảnh byte khó phân biệt hơn, không phải lỗi nhãn; cần nêu rõ trong phần hạn chế của báo cáo DATN.
 - **Kiểm tra TEMPORAL — KHÔNG thực hiện được:** cột `first_seen` trong `data/interim/labels.csv` rỗng 100% (MalwareBazaar API có trả về nhưng chưa merge vào bước gán nhãn; figshare/RAT vốn không có ngày per-sample). Ghi nhận là **giới hạn đã biết** của đồ án, không suy diễn số liệu giả định. (Quyết định: chỉ làm source bias, không backfill lại metadata do figshare/RAT vẫn không phủ được.)
 - **DoD:** bảng metrics đầy đủ các run ✓; **kiểm tra thiên lệch nguồn** ✓ (temporal: không khả thi, đã ghi giới hạn) ✓; xuất `results/metrics/` ✓.
 - **Phụ thuộc:** S6.1, S5.3  ·  **Ước lượng:** 1 ngày.
 
-### S6.3 — Phân tích lỗi + family→behavior `[P2]` `TODO`
-- **Output:** `notebooks/03_error_analysis.ipynb`, bảng family→behavior.
-- **DoD:** ca FP/FN tiêu biểu; nhận định nguyên nhân; (nhánh phụ) suy hành vi từ họ qua bảng tra.
-- **Phụ thuộc:** S6.2  ·  **Ước lượng:** 0.5 ngày.
+### S6.3 — Phân tích lỗi + KIỂM CHỨNG & LÀM SẠCH NHÃN `[P1]` `DONE`
+- **Output:** `scripts/error_analysis.py` (FP/FN, recall theo họ, sweep ngưỡng); **kiểm chứng nhãn TOÀN dataset** bằng VirusTotal (`verify_virustotal.py` + `scan_{malwarebazaar,figshare,benign}_vt.py`) + ClamAV Kali (`vm_verify_files_kali.py`); làm sạch (`make_clean_labels.py`) → `labels_clean.csv` + `split_clean_*` + `sweep_clean_*`; `data/external/family_behavior.csv`.
+- **Phát hiện chính:** RAT ~17–21% nhãn sai (gán theo tên thư mục) → 2.447 malware→benign; MalwareBazaar 99,6% đúng; figshare 100% phía malware. Dataset sạch: **26.241 mẫu**. Chi tiết đầy đủ: **`docs/LABEL_VERIFICATION.md`**.
+- **DoD:** ca FP/FN tiêu biểu ✓; kiểm chứng nhãn 100% dataset ✓; sinh bộ *_clean.csv ✓; bảng family→behavior ✓.
+- **Phụ thuộc:** S6.2  ·  **Thực tế:** ~2 tuần (quét VT theo quota).
+
+### S6.3b — Train lại TẤT CẢ trên nhãn sạch `[P1]` `DONE`
+- **Output:** train lại detect 4 model × 3 seed (`run_retrain_clean.ps1`, configs `detect_*_clean_s*`) + lưới 54 run (`run_sweep_clean.ps1`, configs `sweep_*_clean`); so sánh trước/sau (`plot_detect_comparison.py`, `analyze_grid.py --variant clean`).
+- **Kết quả thực tế:** **12/12 run detect** (4 model × 3 seed) — F1 0,974–0,982, ROC-AUC >0,994, DenseNet121 hiệu quả nhất. **54/54 run lưới** — Kết luận 1 (kênh) giữ nguyên; Kết luận 2 (độ phân giải) **thay đổi so với lần chạy đầu (nhãn cũ, 2026-07-07)**: 13/15 cặp vẫn tương đương, nhưng 2 cấu hình tốt nhất (`full`, `+entropy`) có 448² nhỉnh hơn 224² có ý nghĩa thống kê (p<0.02) — không còn "224² luôn đủ" tuyệt đối. Bias nguồn RAT **không biến mất** sau làm sạch nhãn (Δacc −6% đến −12,5%, 12/12 run).
+- **DoD:** bảng metrics nhãn sạch ✓; recall RAT trước/sau ✓ (S6.2); kết luận lưới 5×3 giữ vững (kênh) / cần nêu giới hạn (độ phân giải) ✓.
+- **Kết quả đầy đủ:** `reports/BAO_CAO_TONG_HOP.md` §5, §7; `results/metrics/{detect_before_after_clean,grid_resnet50_clean,grid_convnext_tiny_clean}.csv`.
+- **Phụ thuộc:** S6.3  ·  **Ước lượng thực tế:** ~15h GPU (detect ~5h + lưới ~13h) — khớp ước lượng ban đầu.
+
+### S6.3c — Thí nghiệm WIDTH 448 vs 512 `[P2]` `DONE`
+- **Output:** sinh ảnh width 512 (`data/processed_w512/`) + train `sweep_w512_resnet50_full_512_s{42,123,2026}` so với cell `full×448` của lưới sạch.
+- **Kết quả thực tế:** F1 448 = 0,9834±0,0018 vs F1 512 = 0,9809±0,0023; 512 đắt hơn (+16% thời gian, +23% GPU mem, +31% GMACs). Paired t-test **p=0,0387 (<0,05) → 448 cao hơn 512 có ý nghĩa thống kê** — mạnh hơn kỳ vọng ban đầu (kỳ vọng chỉ "tương đương nhưng đắt hơn"), củng cố chắc chắn quyết định `width=448`.
+- **DoD:** bảng 448 vs 512 (cùng mẫu/split/seed) ✓ → 448 đủ tốt, thậm chí tốt hơn có ý nghĩa ✓.
+- **Kết quả đầy đủ:** `reports/BAO_CAO_TONG_HOP.md` §7.3.b.
+- **Phụ thuộc:** S6.3b.
 
 ---
 
@@ -201,12 +238,14 @@ Nguồn chân lý cho tiến độ dự án. Mỗi task **gọn trong một phi�
 
 ## Giai đoạn 7 — Báo cáo DATN
 
-### S7.1 — Tổng hợp số liệu & biểu đồ `[P1]` `TODO`
-- **DoD:** biểu đồ in báo cáo; bảng so sánh cuối; số liệu khớp run.
+### S7.1 — Tổng hợp số liệu & biểu đồ `[P1]` `DONE`
+- **Output:** `reports/figures/*.png` (14 file — detect, family, grid, pareto).
+- **DoD:** biểu đồ in báo cáo ✓; bảng so sánh cuối ✓; số liệu khớp run ✓ (đối chiếu `results/metrics/*.csv`).
 - **Phụ thuộc:** S6.2  ·  **Ước lượng:** 0.5 ngày.
 
-### S7.2 — Viết các chương báo cáo `[P1]` `TODO`
-- **DoD:** đủ Tổng quan / Cơ sở lý thuyết / Phương pháp / Thực nghiệm / Kết luận; nêu rõ 2 RQ; trích dẫn dataset & paper.
+### S7.2 — Viết các chương báo cáo `[P1]` `DONE`
+- **Output:** `reports/BAO_CAO_TONG_HOP.md` (367 dòng, 9 mục: đề tài/dữ liệu/pipeline ảnh/model/kết quả detect/kết quả family/lưới kênh×size/cơ sở khoa học/tổng kết-hạn chế).
+- **DoD:** đủ Tổng quan/Cơ sở lý thuyết/Phương pháp/Thực nghiệm/Kết luận ✓; nêu rõ 2 RQ (kênh + độ phân giải) ✓; trích dẫn dataset & paper (mục 8, đối chiếu `docs/RELATED_WORK.md`) ✓; có mục hạn chế riêng (mục 9) ✓.
 - **Phụ thuộc:** S7.1  ·  **Ước lượng:** song song.
 
 ---
@@ -232,12 +271,15 @@ Nguồn chân lý cho tiến độ dự án. Mỗi task **gọn trong một phi�
 | S5.1 | Training loop | P0 | S3.1,S4.1 | **DONE** (code) |
 | S5.2 | CLI train + config | P0 | S5.1 | **DONE** (code, vgg16) |
 | S5.3 | Train phát hiện nhị phân ×4 | P1 | S5.2 | **DONE** (DenseNet121 tốt nhất, F1=0.977) |
-| S5.4 | Train phân loại họ (phụ) | P2 | S5.2,S1.3 | TODO |
-| S5b.1 | Lưới hợp nhất 5×3 (2 kết luận) | P0 | S5.2,S2.2b,S4.3 | TODO (chờ 336/448 từ Kali VM + config) |
+| S5.4 | Phân loại họ 16 lớp (phụ 1) | P2 | S5.2,S1.3 | **DONE** (9/9 run, macro-F1 ~0.88-0.89) |
+| S5.5 | Phân loại hành vi multi-label (phụ 2) | P1 | S5.2,S2.3 | **DOING** (dữ liệu xong 9.384 mẫu, chưa sinh ảnh/train) |
+| S5b.1 | Lưới hợp nhất 5×3 (2 kết luận) | P0 | S5.2,S2.2b,S4.3 | **DONE** (54/54 run nhãn cũ + 54/54 nhãn sạch, xem S6.3b) |
 | S6.1 | Module metrics | P0 | — | **DONE** (tích hợp trong train.py) |
-| S6.2 | CLI evaluate + check bias | P1 | S6.1,S5.3 | TODO |
-| S6.3 | Phân tích lỗi + behavior | P2 | S6.2 | TODO |
+| S6.2 | CLI evaluate + check bias | P1 | S6.1,S5.3 | **DONE** (bias RAT −8 đến −12.5 điểm %, mọi model/seed) |
+| S6.3 | Kiểm chứng & làm sạch nhãn (VT+ClamAV) | P1 | S6.2 | **DONE** (labels_clean.csv, 26.241 mẫu) |
+| S6.3b | Train lại TẤT CẢ trên nhãn sạch | P1 | S6.3 | **DONE** (78 run: 12 detect + 54 lưới) |
+| S6.3c | Thí nghiệm width 448 vs 512 | P2 | S6.3b | **DONE** (448 thắng có ý nghĩa, p=0.0387) |
 | S6b.1 | Grad-CAM/XAI | P2 | S5.3 | TODO |
 | S6b.2 | Robustness FGSM | P2 | S6b.1 | TODO |
-| S7.1 | Tổng hợp số liệu | P1 | S6.2 | TODO |
-| S7.2 | Viết báo cáo | P1 | S7.1 | TODO |
+| S7.1 | Tổng hợp số liệu & biểu đồ | P1 | S6.2 | **DONE** (14 hình `reports/figures/`) |
+| S7.2 | Viết báo cáo | P1 | S7.1 | **DONE** (`reports/BAO_CAO_TONG_HOP.md`) |

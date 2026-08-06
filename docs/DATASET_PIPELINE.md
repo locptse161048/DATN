@@ -200,6 +200,8 @@ Hình dưới: 3 kênh sinh từ bytes của một file PE thật (ảnh width=4
 - Ảnh 3 kênh: bản **native** (archive) \+ bản **resize 224/336/448** (để train).  
 - Split grouped/stratified chống rò rỉ \+ mean/std per-channel của train.
 
+> **QUAN TRỌNG — nhãn đã kiểm chứng & làm sạch (S6.3, 2026-07-27):** sau khi thu thập, **toàn bộ nhãn được kiểm chứng độc lập bằng VirusTotal (100%, 27.340 mẫu) + ClamAV**, phát hiện ~17–21% nhãn RAT sai (gán theo tên thư mục). Bản dùng để **train chính thức** là `labels_clean.csv` (26.241) \+ `split_clean_*` \+ `sweep_clean_*`. Chi tiết quy trình & phát hiện: **`docs/LABEL_VERIFICATION.md`**.
+
 ---
 
 ## Nguồn tham khảo

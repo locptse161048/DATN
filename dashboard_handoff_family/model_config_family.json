@@ -1,0 +1,28 @@
+{
+  "task": "family_classification",
+  "run_name": "family_densenet121_224_s2026",
+  "seed": 2026,
+  "model": {
+    "name": "densenet121",
+    "num_classes": 16,
+    "in_chans": 3,
+    "pretrained": true,
+    "freeze_backbone": false
+  },
+  "data": {
+    "channel_stats": "channel_stats_family.json",
+    "img_size": 224,
+    "channels": "full"
+  },
+  "output": {
+    "activation": "softmax",
+    "class_names_source": "family_map.json (khóa 'classes', thứ tự = chỉ số lớp 0..15)",
+    "behavior_map": "family_behavior.csv"
+  },
+  "test_metrics": {
+    "macro_f1": 0.8954,
+    "weighted_f1": 0.9357,
+    "acc": 0.9357,
+    "top3_acc": 0.9674
+  }
+}

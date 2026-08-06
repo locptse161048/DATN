@@ -31,6 +31,8 @@ def get_logger(name: str = "datn",
     logger.propagate = False
     fmt = logging.Formatter(_FORMAT, _DATEFMT)
 
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8")  # console Windows mặc định cp1252, vỡ dấu tiếng Việt
     sh = logging.StreamHandler(sys.stdout)
     sh.setFormatter(fmt)
     logger.addHandler(sh)

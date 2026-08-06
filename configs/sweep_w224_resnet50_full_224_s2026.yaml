@@ -1,0 +1,37 @@
+# Thi nghiem WIDTH: pipeline width=224 (anh native cuon width 224 -> 224x224).
+# So sanh 3 CHIEU width native: 224 vs 448 vs 512. 448 = cell full_448 luoi sach; 512 = sweep_w512.
+# Sinh anh: python3 scripts/preprocess_width_experiment.py --width 224 --sizes 224 (trong VM Kali)
+# Chay: python scripts/train.py --config configs/sweep_w224_resnet50_full_224_s2026.yaml
+
+run_name: sweep_w224_resnet50_full_224_s2026
+seed: 2026
+
+data:
+  split_dir: data/interim
+  split_prefix: sweep_clean          # CUNG mau/split voi o 448 & 512 -> so cong bang
+  image_root: data/processed_w224    # anh NATIVE width=224 (khac data/processed = native 448)
+  channel_stats: data/interim/channel_stats_w224.json
+  img_size: 224
+  channels: full
+  batch_size: 8                      # CO DINH = o 448 & 512 (cong bang BatchNorm)
+  num_workers: 4
+  augment: false
+
+model:
+  name: resnet50
+  num_classes: 2
+  pretrained: true
+  in_chans: 3
+  freeze_backbone: false
+
+train:
+  epochs: 30
+  lr: 0.0001
+  weight_decay: 0.0001
+  early_stop_patience: 6
+  amp: true
+  class_weights: auto
+  grad_accum_steps: 1
+
+paths:
+  out_dir: experiments
