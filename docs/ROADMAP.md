@@ -2,6 +2,13 @@
 
 Lộ trình theo giai đoạn. Mỗi giai đoạn có deliverable rõ ràng để bám tiến độ DATN.
 
+> ## ✅ TOÀN BỘ LỘ TRÌNH ĐÃ HOÀN TẤT — ĐỒ ÁN ĐÃ BẢO VỆ (2026-09)
+>
+> Tất cả giai đoạn dưới đây đã xong, cộng thêm **2 nhánh mở rộng ngoài kế hoạch ban đầu**:
+> **open-set** (phát hiện họ lạ) và **calibration** (hiệu chỉnh độ tin cậy).
+> Bản tổng hợp kết quả: **`docs/PROJECT_SUMMARY.md`**.
+> Phần chưa làm (ngoài phạm vi bảo vệ): robustness/FGSM; calibration cho detect & family.
+
 > Cập nhật 2026-06-25: **pivot sang phát hiện nhị phân (benign vs malware) trên PE thô** (figshare + MalwareBazaar + RAT + benign tự thu). **Bỏ Malimg & BIG2015.** Giữ 2 kết luận chính từ lưới hợp nhất 5×3 (ảnh 3-kênh composite + hiệu quả độ phân giải 224²) và nhánh phụ phân loại họ (AVClass2 + family→behavior).
 
 ## Giai đoạn 0 — Khởi tạo (ĐÃ XONG)

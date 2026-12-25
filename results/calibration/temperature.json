@@ -1,0 +1,27 @@
+{
+  "roles": [
+    "backdoor",
+    "stealer",
+    "loader",
+    "ransomware",
+    "banking",
+    "worm"
+  ],
+  "temperature": {
+    "backdoor": 2.1656,
+    "stealer": 2.4363,
+    "loader": 2.0522,
+    "ransomware": 1.8161,
+    "banking": 1.6458,
+    "worm": 1.1729
+  },
+  "fitted_on": "behavior_split_val (n=1378)",
+  "evaluated_on": "behavior_split_test (n=1444)",
+  "test_ece_before": 0.0508,
+  "test_ece_after": 0.012,
+  "test_brier_before": 0.0665,
+  "test_brier_after": 0.0606,
+  "test_macro_f1_before": 0.8383,
+  "test_macro_f1_after": 0.8383,
+  "usage": "p = sigmoid(logit / T[label]); thu tu nhan theo 'roles'"
+}

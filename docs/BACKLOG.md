@@ -1,5 +1,12 @@
 # BACKLOG — Danh sách task theo phiên làm việc
 
+> ## ✅ BACKLOG ĐÓNG — ĐỒ ÁN ĐÃ BẢO VỆ (2026-09)
+>
+> Mọi task P0/P1 đã `DONE`. Bổ sung ngoài kế hoạch: **open-set** (`docs/EXPERIMENT_OPENSET.md`) và
+> **calibration** (`docs/EXPERIMENT_CALIBRATION.md`). Tổng hợp: **`docs/PROJECT_SUMMARY.md`**.
+> Các task P2 còn `TODO` bên dưới giữ lại làm **hướng phát triển cho người kế thừa**, không còn là
+> việc phải làm.
+
 Nguồn chân lý cho tiến độ dự án. Mỗi task **gọn trong một phiên** để tối ưu context: một phiên chỉ cần đọc `CLAUDE.md` + đúng file ở mục *Input*.
 
 **Trạng thái:** `TODO` · `DOING` · `BLOCKED` · `REVIEW` · `DONE`
@@ -152,16 +159,23 @@ Nguồn chân lý cho tiến độ dự án. Mỗi task **gọn trong một phi�
 - **Kết quả đầy đủ:** `reports/BAO_CAO_TONG_HOP.md` §6.
 - **Phụ thuộc:** S5.2, S2.3  ·  **Ước lượng thực tế:** ~1 ngày GPU (9 run @224, nhẹ).
 
-### S5.5 — Phân loại hành vi (multi-label, nhánh mới) `[P1]` `DOING`
+### S5.5 — Phân loại hành vi (multi-label, nhánh mới) `[P1]` `DONE`
 > Quyết định chi tiết: **`docs/EXPERIMENT_BEHAVIOR.md`** (cập nhật đến 2026-08-06). Độc lập với S5.4 (phân loại họ) — dự đoán **nhiều hành vi cùng lúc** (backdoor/stealer/loader/ransomware/banking-trojan/worm) từ ảnh byte, thay cho cách suy hành vi qua bảng tra tĩnh (`family_behavior.csv`, S5.4e).
-- **Dữ liệu:** thuần **MalwareBazaar** (9.384 mẫu) — nhãn từ 4 nguồn (ClarAVy=chính, Triage/Capa/VT=đối chiếu+đo độ tin cậy); đồng thuận ClarAVy↔Triage chỉ ~23% (Jaccard 20–45%/vai trò) → nhãn silver, 65% mẫu có ≥2 nguồn đồng ý (high-confidence). **DONE**: `data/interim/behavior_{hashlist,labels,claravy,confidence}.csv` + `behavior_split_{train,val,test}.csv`.
-- **Còn thiếu (chưa làm):**
-  1. Sinh ảnh 3 kênh cho `behavior_dataset` (Kali, `scripts/preprocess.py`) → `data/processed_behavior/224/`.
-  2. `channel_stats_behavior.json` trên train ảnh mới.
-  3. Chế độ `--multilabel` cho pipeline train (sigmoid + `BCEWithLogitsLoss` + `pos_weight` per-label + metrics per-label/macro-F1/mAP).
-  4. Train + báo cáo per-label, đối chiếu Capa.
-- **DoD:** ảnh sinh đủ cho 9.384 mẫu; train multi-label chạy được ≥3 seed; báo cáo per-label F1 + so sánh bản full vs high-confidence.
-- **Phụ thuộc:** S5.2, S2.3  ·  **Ước lượng còn lại:** ~2–3 ngày (sinh ảnh + code multilabel + train GPU).
+- **Dữ liệu:** thuần **MalwareBazaar** (9.384 mẫu) — nhãn từ 4 nguồn (ClarAVy=chính, Triage/Capa/VT=đối chiếu+đo độ tin cậy); đồng thuận ClarAVy↔Triage chỉ ~23% (Jaccard 20–45%/vai trò) → nhãn silver, 65% mẫu có ≥2 nguồn đồng ý (high-confidence). `data/interim/behavior_{hashlist,labels,claravy,confidence}.csv` + `behavior_split_{train,val,test}.csv` (6.560/1.378/1.445 mẫu, 1 mẫu thiếu ảnh bị loại tự động).
+- **Train:** `scripts/train_behavior.py` (sigmoid + `BCEWithLogitsLoss(pos_weight)`, tự đánh giá macro/micro-F1, mAP, macro-AUC, subset-acc, per-role F1) — DenseNet121/ResNet50/VGG16 × 3 seed (42/123/2026) = **9/9 run hoàn tất**.
+- **Kết quả (test set, mean±std qua 3 seed):**
+
+  | Model | Macro-F1 | Micro-F1 | mAP | Macro-AUC | Subset Acc | Chi phí |
+  |---|:---:|:---:|:---:|:---:|:---:|---|
+  | DenseNet121 | 0,8402±0,0024 | 0,8239±0,0020 | **0,9059±0,0026** | **0,9506±0,0013** | 0,6865±0,0054 | 35,4s/epoch, **rẻ nhất (6,96M)** |
+  | ResNet50 | 0,8350±0,0037 | 0,8216±0,0053 | 0,8907±0,0033 | 0,9472±0,0016 | 0,6909±0,0051 | 33,2s/epoch, 23,51M |
+  | **VGG16** | **0,8404±0,0045** | **0,8246±0,0031** | 0,8928±0,0055 | 0,9462±0,0014 | **0,6941±0,0017** | 64,2s/epoch (đắt nhất), 134,27M |
+
+  Cả 3 model gần như ngang nhau (macro-F1 chênh <0,6 điểm %) — VGG16 nhỉnh nhất macro-F1/micro-F1/subset-acc nhưng đắt gấp ~1,8× thời gian và ~19× tham số so DenseNet121; **DenseNet121 vẫn hiệu quả nhất** (mAP + macro-AUC cao nhất, rẻ nhất) — cùng kết luận với 2 bài toán trước (detect, family).
+- **Per-role F1 (trung bình 3 model):** **worm** dễ nhất (F1 ~0,96, dù là nhãn hiếm nhất/độ tin cậy thấp nhất — có thể do đặc trưng texture khác biệt rõ) → **ransomware** (~0,89) → **backdoor** (~0,81) → **loader** (~0,81) → **banking** (~0,81) → **stealer** khó nhất (F1 ~0,75, thấp nhất mọi model). Xem `results/metrics/behavior_per_role.csv`.
+- **DoD:** ảnh sinh đủ cho tập split (đã có sẵn ở `data/processed_behavior/224/`) ✓; train multi-label ≥3 seed ✓ (9/9); báo cáo per-role F1 ✓ (`results/metrics/behavior_per_role.csv` + `reports/figures/behavior_per_role_by_model.png`); so sánh bản full vs high-confidence — **CHƯA LÀM** (chưa train lại trên tập lọc `roles_ge2`, để ngỏ cho phần mở rộng báo cáo).
+- **Output đầy đủ:** `results/metrics/behavior_{per_run,by_model,per_role}.csv`, `reports/figures/behavior_{metrics,performance,per_run,per_role_by_model}.png` (script `scripts/plot_behavior_comparison.py`).
+- **Phụ thuộc:** S5.2, S2.3  ·  **Ước lượng thực tế:** ~6 tiếng GPU (9 run @224, VGG16 nặng hơn hẳn 2 model kia).
 
 ---
 
@@ -272,7 +286,7 @@ Nguồn chân lý cho tiến độ dự án. Mỗi task **gọn trong một phi�
 | S5.2 | CLI train + config | P0 | S5.1 | **DONE** (code, vgg16) |
 | S5.3 | Train phát hiện nhị phân ×4 | P1 | S5.2 | **DONE** (DenseNet121 tốt nhất, F1=0.977) |
 | S5.4 | Phân loại họ 16 lớp (phụ 1) | P2 | S5.2,S1.3 | **DONE** (9/9 run, macro-F1 ~0.88-0.89) |
-| S5.5 | Phân loại hành vi multi-label (phụ 2) | P1 | S5.2,S2.3 | **DOING** (dữ liệu xong 9.384 mẫu, chưa sinh ảnh/train) |
+| S5.5 | Phân loại hành vi multi-label (phụ 2) | P1 | S5.2,S2.3 | **DONE** (9/9 run, DenseNet121/VGG16 tốt nhất, macro-F1 ~0.84) |
 | S5b.1 | Lưới hợp nhất 5×3 (2 kết luận) | P0 | S5.2,S2.2b,S4.3 | **DONE** (54/54 run nhãn cũ + 54/54 nhãn sạch, xem S6.3b) |
 | S6.1 | Module metrics | P0 | — | **DONE** (tích hợp trong train.py) |
 | S6.2 | CLI evaluate + check bias | P1 | S6.1,S5.3 | **DONE** (bias RAT −8 đến −12.5 điểm %, mọi model/seed) |

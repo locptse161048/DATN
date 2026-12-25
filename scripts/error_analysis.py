@@ -29,6 +29,9 @@ from collections import defaultdict
 from pathlib import Path
 
 import numpy as np
+import matplotlib
+matplotlib.use("Agg")
+import matplotlib.pyplot as plt
 
 sys.stdout.reconfigure(encoding="utf-8")
 
@@ -44,6 +47,25 @@ LABELS_CSV = ROOT / "data" / "interim" / "labels.csv"
 MAX_FPR = 0.05          # trần báo động giả mặc định khi chọn điểm vận hành
 FPR_BUDGETS = (0.01, 0.02, 0.05, 0.10)   # các mức "ngân sách báo động giả" để so sánh
 TOP_ERRORS = 15         # số lỗi "tự tin nhất" in ra để soi tay
+
+
+def plot_threshold_curve(thr_rows: list[dict], title: str, out_path: Path) -> None:
+    """Duong cong Recall/FPR/F1 theo nguong quyet dinh (khong error bar - moi nguong 1 gia tri)."""
+    thr = [r["threshold"] * 100 for r in thr_rows]
+    fig, ax = plt.subplots(figsize=(9, 5.5))
+    ax.plot(thr, [r["recall"] * 100 for r in thr_rows], color="#3ec6a0", linewidth=2,
+           label="Recall (malware caught)")
+    ax.plot(thr, [r["fpr"] * 100 for r in thr_rows], color="#e8710a", linewidth=2,
+           label="FPR (false alarm on clean files)")
+    ax.plot(thr, [r["f1"] * 100 for r in thr_rows], color="#4a9eea", linewidth=2, label="F1")
+    ax.axvline(50, color="gray", linestyle="--", linewidth=1.5, label="Default threshold (50%)")
+    ax.set_xlabel("Decision threshold (%)")
+    ax.set_ylabel("%")
+    ax.set_title(title)
+    ax.legend(loc="center right", fontsize=9)
+    ax.grid(alpha=0.3)
+    fig.tight_layout(); out_path.parent.mkdir(parents=True, exist_ok=True)
+    fig.savefig(out_path, dpi=150); plt.close(fig)
 
 
 def load_sizes() -> dict[str, dict]:
@@ -140,6 +162,7 @@ def main():
     ap.add_argument("--exp-dir", type=Path, default=Path("experiments"))
     ap.add_argument("--filter", default="", help="Lấy mọi run khớp chuỗi này.")
     ap.add_argument("--out-dir", type=Path, default=Path("results/metrics"))
+    ap.add_argument("--out-fig", type=Path, default=Path("reports/figures"))
     ap.add_argument("--max-fpr", type=float, default=MAX_FPR,
                     help="Trần FPR khi chọn điểm vận hành ưu tiên recall (mặc định 0.02).")
     args = ap.parse_args()
@@ -231,6 +254,11 @@ def main():
         with open(args.out_dir / f"threshold_curve_{tag}.csv", "w", newline="", encoding="utf-8") as f:
             w = csv.DictWriter(f, fieldnames=list(thr_rows[0].keys()))
             w.writeheader(); w.writerows(thr_rows)
+
+        model_name = get(cfg, "model.name", "model")
+        seed = get(cfg, "seed", "?")
+        fig_path = args.out_fig / f"detect_threshold_curve_{model_name}_s{seed}.png"
+        plot_threshold_curve(thr_rows, f"Threshold Curve — {model_name} seed {seed} (clean labels)", fig_path)
 
         cur = next(r for r in thr_rows if r["threshold"] == 0.50)
         print(f'\n--- ĐIỂM VẬN HÀNH (an ninh: bỏ sót malware nguy hiểm hơn báo động giả) ---')

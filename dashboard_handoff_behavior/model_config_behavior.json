@@ -1,0 +1,33 @@
+{
+  "task": "behavior_multilabel",
+  "run_name": "behavior_densenet121_224_s42",
+  "model": {
+    "name": "densenet121",
+    "num_outputs": 6,
+    "in_chans": 3,
+    "activation": "sigmoid",
+    "pretrained": true
+  },
+  "data": {
+    "channel_stats": "channel_stats_behavior.json",
+    "img_size": 224,
+    "channels": "full"
+  },
+  "roles": ["backdoor", "stealer", "loader", "ransomware", "banking", "worm"],
+  "output": {
+    "type": "multi-label",
+    "interpret": "sigmoid(logits) -> P(mỗi hành vi) ∈ [0,1], độc lập từng nhãn; ngưỡng mặc định 0.5",
+    "note": "KHÔNG softmax (một mẫu có thể mang nhiều hành vi cùng lúc)"
+  },
+  "test_metrics": {
+    "macro_f1": 0.8384,
+    "micro_f1": 0.8222,
+    "mAP": 0.9037,
+    "macro_auc": 0.9510,
+    "subset_acc": 0.6789
+  },
+  "per_role_f1": {
+    "backdoor": 0.817, "stealer": 0.754, "loader": 0.804,
+    "ransomware": 0.889, "banking": 0.799, "worm": 0.967
+  }
+}

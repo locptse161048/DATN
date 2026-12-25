@@ -95,8 +95,8 @@ def full_report(y, p, prob, class_names, out_dir: Path):
     im = ax.imshow(cmn, cmap="Blues", vmin=0, vmax=1)
     ax.set_xticks(range(ncls)); ax.set_xticklabels(class_names, rotation=90, fontsize=7)
     ax.set_yticks(range(ncls)); ax.set_yticklabels(class_names, fontsize=7)
-    ax.set_xlabel("Dự đoán"); ax.set_ylabel("Thực tế")
-    ax.set_title(f"Confusion (chuẩn hoá hàng) — macro-F1={macro_f1:.3f}, acc={acc:.3f}, top3={top3:.3f}")
+    ax.set_xlabel("Predicted"); ax.set_ylabel("Actual")
+    ax.set_title(f"Confusion Matrix (row-normalized) — macro-F1={macro_f1:.3f}, acc={acc:.3f}, top3={top3:.3f}")
     fig.colorbar(im, fraction=0.046, pad=0.04); fig.tight_layout()
     fig.savefig(out_dir / "confusion_family.png", dpi=150); plt.close(fig)
     metrics = {"acc": acc, "macro_f1": macro_f1, "weighted_f1": weighted_f1, "top3_acc": top3,

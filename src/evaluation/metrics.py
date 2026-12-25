@@ -114,8 +114,8 @@ def plot_confusion_matrix(y_true, y_pred, out_path,
                        ha="right" if big else "center", fontsize=7 if big else 10)
     ax.set_yticks(range(n))
     ax.set_yticklabels(class_names, fontsize=7 if big else 10)
-    ax.set_xlabel("Dự đoán")
-    ax.set_ylabel("Thực tế")
+    ax.set_xlabel("Predicted")
+    ax.set_ylabel("Actual")
     ax.set_title("Confusion Matrix" + (" (normalized)" if normalize else ""))
 
     thresh = disp.max() / 2 if disp.max() > 0 else 0.5

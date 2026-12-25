@@ -135,11 +135,26 @@ DATN/
 - So sánh ≥ 4 model (VGG16, ResNet50, DenseNet121, ConvNeXt-Tiny); báo cáo Acc/P/R/F1/ROC-AUC + confusion matrix.
 - Chứng minh 2 kết luận từ **lưới hợp nhất 5×3** (5 cấu hình kênh × 3 độ phân giải): (1) composite 3 kênh > ảnh xám 1 kênh; (2) 224² ≥/≈ 336²/448² nhưng rẻ hơn.
 - Split chống rò rỉ + kiểm tra thiên lệch nguồn; kết quả tái lập (cùng seed).
-- (Phụ 1) phân loại họ 16 lớp — **DONE**, macro-F1 ~0.88–0.89.
-- (Phụ 2) phân loại hành vi multi-label — dữ liệu xong, train chưa xong.
+- (Phụ 1) phân loại họ 16 lớp (softmax, đơn nhãn) — **DONE**, macro-F1 ~0.88–0.89.
+- (Phụ 2) phân loại hành vi multi-label 6 nhãn (sigmoid/BCE) — **đã train 9/9 run**, còn tổng hợp & báo cáo.
 
 ## 8. Trạng thái hiện tại
 
+> ## ✅ ĐỒ ÁN ĐÃ BẢO VỆ THÀNH CÔNG (2026-09)
+>
+> Toàn bộ nội dung nghiên cứu, thực nghiệm, báo cáo và hệ thống demo đã hoàn tất và được bảo vệ.
+> Repo từ đây ở trạng thái **lưu trữ / tham khảo**. Các mục dưới giữ nguyên làm hồ sơ kết quả.
+>
+> 👉 **Đọc `docs/PROJECT_SUMMARY.md` để có bản tổng hợp toàn dự án** (kết quả, đóng góp, hạn chế,
+> bản đồ tài liệu & script, hướng phát triển).
+>
+> **Tổng kết quy mô:** 78 run chính (nhãn sạch) + 9 run hành vi + 3 run width native = **90 run**;
+> 3 bài toán (phát hiện / phân loại họ / phân loại hành vi) + **3 nhánh mở rộng** (open-set /
+> calibration / baseline & kiểm chứng ngoài) + **hệ thống demo MalVision Lab**;
+> 26.241 mẫu PE đã kiểm chứng nhãn 100%.
+>
+> ---
+>
 > Cập nhật **2026-08-06**: **Toàn bộ pipeline chính đã hoàn tất, có báo cáo tổng hợp — `reports/BAO_CAO_TONG_HOP.md`.** Sau khi làm sạch nhãn (S6.3, 2026-07-27), đã **train lại toàn bộ trên nhãn sạch**: phát hiện nhị phân (12 run = 4 model × 3 seed), lưới hợp nhất 5×3 (54 run), phân loại họ 16 lớp (9 run = 3 model × 3 seed), thí nghiệm bổ sung width 448 vs 512 (3 run) — tổng **78 run**.
 >
 > **Phát hiện nhị phân (nhãn sạch):** F1 0,974–0,982, ROC-AUC >0,994 cả 4 model; DenseNet121 hiệu quả nhất (chính xác nhất + rẻ nhất).
@@ -152,9 +167,19 @@ DATN/
 >
 > **Bias nguồn RAT vẫn tồn tại sau làm sạch nhãn** (Δacc −6% đến −12,5%, nhất quán mọi model/seed, cả detect lẫn phân loại họ) — hạn chế thật của đặc trưng ảnh byte, ghi rõ trong báo cáo.
 >
-> **Nhánh mới (2026-08-02→06, chưa có trong báo cáo tổng hợp):** phân loại hành vi multi-label (6 nhãn, thuần MalwareBazaar) — thu thập/gán nhãn 9.384 mẫu xong (4 nguồn: ClarAVy/Triage/Capa/VT, có bảng độ tin cậy), **chưa sinh ảnh + chưa train**. Chi tiết: `docs/EXPERIMENT_BEHAVIOR.md`.
+> **Nhánh hành vi multi-label (2026-08-02→06, HOÀN TẤT):** 6 nhãn, thuần MalwareBazaar — thu thập/gán nhãn 9.384 mẫu (4 nguồn: ClarAVy/Triage/Capa/VT, có bảng độ tin cậy) → sinh ảnh + split (`behavior_split_*.csv`, `channel_stats_behavior.json`) → **đã train 9/9 run** (VGG16/ResNet50/DenseNet121 × 3 seed) trong `experiments/behavior_*`. Kết quả bản bàn giao (DenseNet121 seed 42): **macro-F1 0,838 · micro-F1 0,822 · mAP 0,904 · macro-AUC 0,951**; per-role F1 từ 0,754 (stealer) đến 0,967 (worm). Đã tổng hợp vào báo cáo đầy đủ. Chi tiết: `docs/EXPERIMENT_BEHAVIOR.md`.
 >
-> Còn lại: (tùy chọn) XAI Grad-CAM, robustness FGSM (S6b — chưa làm); train nhánh hành vi ở trên.
+> **Nhánh open-set (2026-08-08, ĐÃ CHẠY):** phát hiện **họ lạ** (unknown family) trên model `family_densenet121` s2026, **không train lại** — trích embedding 1024-d + chấm điểm khoảng cách. Tập unknown = 4 họ bị loại khi dựng 16 lớp (Formbook/SnakeKeylogger/AgentTesla/RemcosRAT, 293 mẫu). Kết quả: **`maha` tốt nhất (AUROC 0,894; FPR@95TPR 0,203)** vs baseline `msp` (0,859; **0,687**) → khoảng cách đặc trưng giảm **3,4×** báo động giả so với ngưỡng softmax; tái lập được hiện tượng "softmax quá tự tin với đầu vào lạ". Đã xuất `results/openset/hard_samples.csv` (FP/FN/borderline). Chi tiết: `docs/EXPERIMENT_OPENSET.md`.
+>
+> **Nhánh calibration (2026-08-09, ĐÃ CHẠY):** hiệu chỉnh độ tin cậy model hành vi bằng **temperature scaling per-label** (6 giá trị T, fit trên val, báo cáo trên test). Model quá tự tin ở **cả 6 nhãn** (T từ 1,17 đến 2,44). Kết quả: **ECE giảm 76,4%** (0,0508 → 0,0120), Brier −8,9%, **macro-F1 không đổi** (0,8383) — vì chia logit cho T>0 không đổi dấu nên quyết định ở ngưỡng 0,5 giữ nguyên y hệt. Đã bàn giao `results/calibration/temperature.json` cho dashboard. Chi tiết: `docs/EXPERIMENT_CALIBRATION.md`.
+>
+> **Nhánh baseline & kiểm chứng ngoài (2026-08-18, ĐÃ CHẠY):** trả lời câu hỏi hội đồng *"có benchmark so sánh không?"*. Không dùng được EMBER làm benchmark (không phát hành PE thô) → tự dựng baseline **ClamAV** + **EMBER-features & LightGBM**, và tập kiểm chứng ngoài **URLhaus** (84 mẫu, thu sau khi train xong). Kết quả: nội bộ **LightGBM thắng** (F1 0,993 vs 0,984 của ảnh); nguồn ngoài **hai phương pháp học máy hòa nhau** (65/69 vs 64/69 sau khi bỏ nhóm ConnectWise) và **CẢ HAI đều tụt sâu** (ảnh −14,0 điểm Recall; LightGBM −23,2; ClamAV −50,1). Kết luận quan trọng: **F1 ~0,98 nội bộ KHÔNG phải hiệu năng thực tế**. Chi tiết: `docs/EXPERIMENT_BASELINE.md`.
+>
+> **Hệ thống demo MalVision Lab:** backend `malvision-backend/` + frontend `malvision-frontend/` (có module tra cứu VirusTotal). Hướng dẫn chạy demo trên Kali: `docs/DEMO_GUIDE.md`.
+>
+> **Khung nghiên cứu cho luận án:** research gap → research question → mục tiêu → literature review — bản chuẩn DUY NHẤT là **`docs/RESEARCH_FRAMING.md`** (6 gap + 4 RQ + 7 mục tiêu + lit review 5 chủ đề + bảng ánh xạ Gap→RQ→Mục tiêu→Kết quả + hạn chế hiệu lực). Đã gộp bản `RESEARCH_FRAMEWORK.md` (18/8) vào đây; file đó nay chỉ còn ghi chú chuyển hướng, **xóa bằng tay khi tiện**.
+>
+> **Chưa làm (ngoài phạm vi đã bảo vệ):** robustness/FGSM (S6b); calibration cho model detect & family.
 
 - [x] Khung dự án & tài liệu
 - [x] Khảo sát SOTA (`docs/SOTA_2026.md`)
@@ -168,8 +193,17 @@ DATN/
 - [x] Train lại TẤT CẢ trên nhãn sạch (detect 12 run + lưới 54 run) + thí nghiệm width 448 vs 512 (3 run)
 - [x] (Phụ 1) phân loại họ (16 lớp, tách sub-family RAT — Phương án B, `docs/EXPERIMENT_FAMILY.md`) — 9/9 run
 - [x] Viết báo cáo tổng hợp DATN → `reports/BAO_CAO_TONG_HOP.md`
-- [ ] (Phụ 2) phân loại hành vi multi-label — dữ liệu xong, chưa sinh ảnh/train (`docs/EXPERIMENT_BEHAVIOR.md`)
-- [ ] (Tùy chọn) XAI Grad-CAM, robustness FGSM (S6b)
-- [ ] Dashboard bàn giao model (xem `docs/MODEL_HANDOFF.md` — chưa cập nhật theo tiến độ mới nhất)
+- [x] (Phụ 2) phân loại hành vi multi-label (6 nhãn, sigmoid/BCE) — 9/9 run; macro-F1 0,838 · mAP 0,904 (`docs/EXPERIMENT_BEHAVIOR.md`)
+- [x] (Phụ 3) **Open-set — phát hiện họ lạ** (msp/knn_cos/knn_l2/maha, không train lại) — `maha` AUROC 0,894 / FPR@95TPR 0,203; `docs/EXPERIMENT_OPENSET.md`
+- [x] (Phụ 4) **Calibration — temperature scaling per-label** cho model hành vi — ECE −76,4%, macro-F1 không đổi; `docs/EXPERIMENT_CALIBRATION.md`
+- [x] (Phụ 5) **Baseline & kiểm chứng ngoài** — ClamAV / EMBER+LightGBM / URLhaus; `docs/EXPERIMENT_BASELINE.md`
+- [x] **Hệ thống demo MalVision Lab** (backend + frontend + VirusTotal) — `docs/DEMO_GUIDE.md`
+- [x] XAI Grad-CAM (`scripts/gradcam.py`, mode `red`/`jet`, dùng chung cho cả 3 model)
+- [x] Dashboard bàn giao model — 3 gói `dashboard_handoff*`, đã bổ sung hệ số hiệu chỉnh (`docs/MODEL_HANDOFF.md` §7)
+- [x] Khung nghiên cứu cho luận án (gap → RQ → mục tiêu → literature review) — `docs/RESEARCH_FRAMING.md`
+- [x] **Bảo vệ đồ án tốt nghiệp** (2026-09)
+- [ ] (Ngoài phạm vi) robustness/FGSM (S6b); calibration cho model detect & family
 
 > Lộ trình: `docs/ROADMAP.md` · Task: `docs/BACKLOG.md` · Thí nghiệm: `docs/EXPERIMENTS.md` · Môi trường: `docs/ENVIRONMENT.md` · SOTA: `docs/SOTA_2026.md` · Báo cáo: `reports/BAO_CAO_TONG_HOP.md`.
+>
+> **Nhánh mở rộng:** open-set `docs/EXPERIMENT_OPENSET.md` · calibration `docs/EXPERIMENT_CALIBRATION.md` · khung nghiên cứu `docs/RESEARCH_FRAMING.md`.

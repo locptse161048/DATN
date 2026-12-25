@@ -13,6 +13,7 @@
 | `src/preprocessing/bytes_to_image.py` | Đọc bytes PE → ảnh xám (width 448) | ✅ |
 | `src/preprocessing/channels.py` | Ảnh xám → 3 kênh composite (gray+entropy+ascii) | ✅ |
 | `channel_stats.json` | mean/std per-channel để chuẩn hoá (KHÔNG dùng stat ImageNet) | ✅ |
+| `results/calibration/temperature.json` | 6 hệ số hiệu chỉnh độ tin cậy cho model **hành vi** (xem §7) | ✅ (nếu dùng model hành vi) |
 | Tài liệu này | Đặc tả I/O + code mẫu | ✅ |
 
 Model đề xuất phục vụ: **DenseNet121** (chính xác nhất + nhẹ nhất, `best.pt` ~28 MB).
@@ -158,3 +159,41 @@ overlay = show_cam_on_image(rgb, grayscale_cam, use_rgb=True)   # vùng đỏ = 
 ## 6. Quan trọng — dùng đúng bản model
 
 `best.pt` giao cho thành viên phải là bản **huấn luyện trên nhãn đã làm sạch** (sau khi kiểm chứng VirusTotal/ClamAV). Bản cũ (nhãn bẩn) chỉ để thử pipeline, KHÔNG đưa vào dashboard cuối. Khi có `best.pt` mới, thay file là xong — code nạp không đổi.
+
+---
+
+## 7. Hiệu chỉnh độ tin cậy cho model HÀNH VI (bắt buộc nếu hiển thị %)
+
+Model hành vi **quá tự tin**: độ tin cậy trung bình 0,9678 nhưng độ chính xác thực chỉ 0,9170
+(ECE = 0,0508). Nếu dashboard hiển thị thẳng `sigmoid(logit)`, con số phần trăm sẽ **sai lệch ~5 điểm**.
+
+Đã fit sẵn **6 hệ số nhiệt độ** (một cho mỗi nhãn) trong `results/calibration/temperature.json`:
+
+| Nhãn | T | | Nhãn | T |
+|---|---:|---|---|---:|
+| backdoor | 2,166 | | ransomware | 1,816 |
+| stealer | 2,436 | | banking | 1,646 |
+| loader | 2,052 | | worm | 1,173 |
+
+**Cách áp dụng — chia logit cho T TRƯỚC khi qua sigmoid:**
+
+```python
+import json, numpy as np
+T = json.load(open("results/calibration/temperature.json"))["temperature"]
+roles = ["backdoor", "stealer", "loader", "ransomware", "banking", "worm"]
+t = np.array([T[r] for r in roles])
+
+logits = model(x)[0].detach().cpu().numpy()   # KHÔNG sigmoid ở bước này
+probs  = 1 / (1 + np.exp(-logits / t))        # % ĐÃ hiệu chỉnh → dùng để hiển thị
+flags  = probs >= 0.5                          # kết quả gắn cờ: GIỮ NGUYÊN như trước
+```
+
+**Vì sao an toàn tuyệt đối:** chia cho `T > 0` không đổi dấu của logit, nên
+`sigmoid(z/T) ≥ 0,5 ⟺ z ≥ 0` — **mọi quyết định ở ngưỡng 0,5 giữ nguyên y hệt**, macro-F1 không đổi
+(0,8383 trước và sau). Chỉ có con số % hiển thị trở nên trung thực: ECE giảm **76,4%** (0,0508 → 0,0120).
+
+**Ba điều bắt buộc nhớ:** (1) thứ tự 6 nhãn cố định như trên — trùng `roles.json`; (2) chia T **trước**
+sigmoid; (3) T fit cho checkpoint seed 42 (`behavior_densenet121_best.pt`), đổi checkpoint thì phải fit lại.
+
+> Model **phát hiện** và **phân loại họ** chưa hiệu chỉnh. Nếu cần, dùng cùng phương pháp nhưng với
+> softmax đơn nhãn thì chỉ cần **một T chung**, không phải per-label. Chi tiết: `docs/EXPERIMENT_CALIBRATION.md`.

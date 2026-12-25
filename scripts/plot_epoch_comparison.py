@@ -84,7 +84,7 @@ def pick_best_per_model(runs: list[dict]) -> dict:
 
 
 def plot_epoch_comparison(best: dict, models: list[str], out_path: Path) -> None:
-    panels = [("loss", "Train loss"), ("val_f1", "Val F1"), ("val_auc", "Val ROC-AUC")]
+    panels = [("loss", "Train Loss"), ("val_f1", "Validation F1"), ("val_auc", "Validation ROC-AUC")]
     fig, axes = plt.subplots(1, 3, figsize=(15, 4.5))
     for ax, (key, title) in zip(axes, panels):
         for model in models:
@@ -101,7 +101,7 @@ def plot_epoch_comparison(best: dict, models: list[str], out_path: Path) -> None
         ax.set_title(title)
         ax.grid(alpha=0.3)
     axes[0].legend(fontsize=8, loc="best")
-    fig.suptitle("So sánh theo EPOCH — run tốt nhất (test F1 cao nhất) mỗi model", fontsize=13)
+    fig.suptitle("Epoch-by-Epoch Comparison — Best Run (highest test F1) per Model", fontsize=13)
     fig.tight_layout()
     out_path.parent.mkdir(parents=True, exist_ok=True)
     fig.savefig(out_path, dpi=150)

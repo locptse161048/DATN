@@ -24,5 +24,18 @@
     "weighted_f1": 0.9357,
     "acc": 0.9357,
     "top3_acc": 0.9674
+  },
+  "openset": {
+    "enabled": true,
+    "module": "openset.py",
+    "artifacts": "openset_family.npz",
+    "method": "mahalanobis (shared covariance) tren embedding 1024-d lop ap chot",
+    "calibration": "P(others) = sigmoid(2.9255 * ln(d) - 20.3298)",
+    "warn_threshold": 0.5,
+    "metrics": {
+      "auroc": 0.8941,
+      "fpr_at_95tpr": 0.2033,
+      "note": "danh gia tren 1166 mau ho quen + 293 mau ho la (4 ho bi loai khi dung 16 lop)"
+    }
   }
 }

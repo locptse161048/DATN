@@ -90,35 +90,35 @@ def plot_metrics(groups, models, out):
     x = np.arange(len(METRICS)); w = 0.8 / len(models)
     fig, ax = plt.subplots(figsize=(11, 5))
     for i, mdl in enumerate(models):
-        rs = groups.get(mdl, []); mn = []; sd = []
+        rs = groups.get(mdl, []); mn = []
         for k, _ in METRICS:
-            a, s = ms([r[k] for r in rs]); mn.append((a or 0) * 100); sd.append((s or 0) * 100)
+            a, _ = ms([r[k] for r in rs]); mn.append((a or 0) * 100)
         xp = x + (i - (len(models) - 1) / 2) * w
-        ax.bar(xp, mn, w, yerr=sd, capsize=4, label=LABEL[mdl], color=COLOR[mdl])
-        for j, (k, _) in enumerate(METRICS):
-            ax.scatter([xp[j]] * len(rs), [(r[k] or 0) * 100 for r in rs], color="black", s=10, zorder=3)
+        ax.bar(xp, mn, w, label=LABEL[mdl], color=COLOR[mdl])
+        for xi, v in zip(xp, mn):
+            ax.text(xi, v, "%.2f" % v, ha="center", va="bottom", fontsize=7)
     ax.set_xticks(x); ax.set_xticklabels([l for _, l in METRICS])
-    ax.set_ylabel("% (mean ± std, 3 seed)")
-    ax.set_title("Phân loại họ — so sánh chỉ số giữa model (16 lớp)")
+    ax.set_ylabel("% (mean of 3 seeds)")
+    ax.set_title("Family Classification — Model Comparison (16 classes)")
     ax.legend(); ax.grid(axis="y", alpha=0.3)
     fig.tight_layout(); out.parent.mkdir(parents=True, exist_ok=True); fig.savefig(out, dpi=150); plt.close(fig)
 
 
 def plot_perf(groups, models, out):
-    panels = [("avg_epoch_s", "Thời gian/epoch (s)"), ("total_time_min", "Tổng thời gian train 1 run (phút)"),
-              ("n_epochs", "Số epoch"), ("peak_mem_mb", "Peak GPU mem (MB)"),
+    panels = [("avg_epoch_s", "Time / epoch (s)"), ("total_time_min", "Total training time per run (min)"),
+              ("n_epochs", "Number of epochs"), ("peak_mem_mb", "Peak GPU memory (MB)"),
               ("params_m", "Params (M)"), ("gmacs", "GMACs")]
     fig, axes = plt.subplots(2, 3, figsize=(14, 8)); x = np.arange(len(models))
     for ax, (k, t) in zip(axes.ravel(), panels):
-        mn = []; sd = []
+        mn = []
         for mdl in models:
-            a, s = ms([r[k] for r in groups.get(mdl, [])]); mn.append(a or 0); sd.append(s or 0)
-        ax.bar(x, mn, 0.6, yerr=sd, capsize=4, color=[COLOR[m] for m in models])
+            a, _ = ms([r[k] for r in groups.get(mdl, [])]); mn.append(a or 0)
+        ax.bar(x, mn, 0.6, color=[COLOR[m] for m in models])
         ax.set_xticks(x); ax.set_xticklabels([LABEL[m] for m in models], fontsize=9)
         ax.set_title(t); ax.grid(axis="y", alpha=0.3)
         for xi, v in zip(x, mn):
             ax.text(xi, v, ("%.1f" % v) if v >= 10 else ("%.2f" % v), ha="center", va="bottom", fontsize=8)
-    fig.suptitle("Phân loại họ — so sánh performance giữa model", fontsize=13)
+    fig.suptitle("Family Classification — Performance Comparison", fontsize=13)
     fig.tight_layout(); out.parent.mkdir(parents=True, exist_ok=True); fig.savefig(out, dpi=150); plt.close(fig)
 
 
@@ -134,7 +134,7 @@ def plot_per_run(groups, models, out):
         if a is not None:
             ax.hlines(a, i - 0.2, i + 0.2, color=COLOR[mdl], linewidth=2)
     ax.set_xticks(range(len(models))); ax.set_xticklabels([LABEL[m] for m in models])
-    ax.set_ylabel("Macro-F1 (%)"); ax.set_title("Macro-F1 theo từng lần run (mỗi seed 1 điểm)")
+    ax.set_ylabel("Macro-F1 (%)"); ax.set_title("Macro-F1 per Run (one point per seed)")
     ax.grid(axis="y", alpha=0.3)
     fig.tight_layout(); out.parent.mkdir(parents=True, exist_ok=True); fig.savefig(out, dpi=150); plt.close(fig)
 

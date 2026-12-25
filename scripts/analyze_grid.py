@@ -240,9 +240,9 @@ def plot_pareto(rows: list[dict], out: Path, channel: str = "full") -> None:
                       marker=markers.get(size, "x"), s=90,
                       label=f"{model} @{size}", edgecolors="black", linewidths=0.5)
 
-    ax.set_xlabel("Thời gian trung bình/epoch (s)")
-    ax.set_ylabel("F1 (test, mean qua seed)")
-    ax.set_title(f"Pareto accuracy-vs-cost (channels='{channel}')")
+    ax.set_xlabel("Average time / epoch (s)")
+    ax.set_ylabel("F1 (test, mean over seeds)")
+    ax.set_title(f"Pareto Accuracy-vs-Cost (channels='{channel}')")
     ax.legend(fontsize=8, loc="lower right")
     ax.grid(alpha=0.3)
     fig.tight_layout()
@@ -250,6 +250,68 @@ def plot_pareto(rows: list[dict], out: Path, channel: str = "full") -> None:
     fig.savefig(out, dpi=150)
     plt.close(fig)
     print(f"\nĐã lưu biểu đồ Pareto: {out}")
+
+
+def plot_grid_f1(table: list[dict], channel_order: list[str], model_label: str, out: Path) -> None:
+    """Bar chart F1 (mean only) cho toàn bộ lưới: 1 nhóm cột / cấu hình kênh, 3 cột (224/336/448)."""
+    import numpy as np
+    by_channel = defaultdict(dict)
+    for t in table:
+        if t["f1"][0] is not None:
+            by_channel[t["channels"]][t["img_size"]] = t["f1"][0]
+    channels = [c for c in channel_order if c in by_channel]
+    if not channels:
+        print("\nKhông đủ dữ liệu để vẽ grid F1.")
+        return
+
+    x = np.arange(len(channels)); w = 0.8 / len(SIZES)
+    fig, ax = plt.subplots(figsize=(11, 5))
+    colors = {224: "#3ec6a0", 336: "#4a9eea", 448: "#e8710a"}
+    for i, size in enumerate(SIZES):
+        vals = [(by_channel.get(ch, {}).get(size) or 0) * 100 for ch in channels]
+        xp = x + (i - 1) * w
+        ax.bar(xp, vals, w, label=f"{size}²", color=colors[size])
+        for xi, v in zip(xp, vals):
+            if v > 0:
+                ax.text(xi, v, "%.1f" % v, ha="center", va="bottom", fontsize=7)
+    ax.set_xticks(x); ax.set_xticklabels(channels)
+    ax.set_ylabel("F1 (%, mean over seeds)")
+    ax.set_ylim(min(90, ax.get_ylim()[0]), None)
+    ax.set_title(f"{model_label} Grid — F1 by Channel Config x Resolution")
+    ax.legend(title="Resolution"); ax.grid(axis="y", alpha=0.3)
+    fig.tight_layout(); out.parent.mkdir(parents=True, exist_ok=True); fig.savefig(out, dpi=150); plt.close(fig)
+    print(f"Da luu bieu do grid F1: {out}")
+
+
+def plot_accuracy_vs_cost_by_resolution(rows: list[dict], out: Path) -> None:
+    """Scatter F1 vs thoi gian/epoch, TAT CA cau hinh kenh, mau theo do phan giai (ResNet50)."""
+    by_config = defaultdict(list)  # (channels, size) -> [(time, f1)]
+    for r in rows:
+        if r["f1"] is None or r["avg_epoch_time_s"] is None:
+            continue
+        by_config[(r["channels"], r["img_size"])].append((r["avg_epoch_time_s"], r["f1"]))
+    if not by_config:
+        print("\nKhong du du lieu de ve accuracy-vs-cost theo do phan giai.")
+        return
+
+    fig, ax = plt.subplots(figsize=(9, 6))
+    colors = {224: "#3ec6a0", 336: "#4a9eea", 448: "#e8710a"}
+    seen_size = set()
+    for (ch, size), pts in by_config.items():
+        t_mean = sum(p[0] for p in pts) / len(pts)
+        f1_mean = sum(p[1] for p in pts) / len(pts) * 100
+        label = f"Resolution {size}²" if size not in seen_size else None
+        seen_size.add(size)
+        ax.scatter(t_mean, f1_mean, color=colors.get(size, "gray"), s=140, label=label,
+                  edgecolors="black", linewidths=0.5)
+        if ch == "full":
+            ax.annotate(ch, (t_mean, f1_mean), textcoords="offset points", xytext=(8, 4), fontsize=9)
+    ax.set_xlabel("Time / epoch (s) — cost")
+    ax.set_ylabel("F1 (%)")
+    ax.set_title("Accuracy-vs-Cost: 224² reaches F1 close to 448² but ~2-4x cheaper")
+    ax.legend(title="Resolution"); ax.grid(alpha=0.3)
+    fig.tight_layout(); out.parent.mkdir(parents=True, exist_ok=True); fig.savefig(out, dpi=150); plt.close(fig)
+    print(f"Da luu bieu do accuracy-vs-cost theo resolution: {out}")
 
 
 def main():
@@ -281,9 +343,11 @@ def main():
     save_stats_csv(resnet_stats + convnext_stats, args.out_dir / "metrics" / f"grid_resolution_ttest{tag}.csv")
 
     plot_pareto(resnet_rows + convnext_rows, args.out_dir / "figures" / f"pareto_accuracy_vs_cost{tag}.png")
+    plot_grid_f1(resnet_table, CHANNEL_ORDER, "ResNet50", args.out_dir / "figures" / f"grid_channels_f1{tag}.png")
+    plot_accuracy_vs_cost_by_resolution(resnet_rows, args.out_dir / "figures" / f"grid_accuracy_vs_cost{tag}.png")
 
     print(f"\n-> Da luu: {args.out_dir}/metrics/grid_resnet50{tag}.csv, grid_convnext_tiny{tag}.csv, "
-          f"grid_resolution_ttest{tag}.csv, {args.out_dir}/figures/pareto_accuracy_vs_cost{tag}.png")
+          f"grid_resolution_ttest{tag}.csv, {args.out_dir}/figures/{{pareto_accuracy_vs_cost,grid_channels_f1,grid_accuracy_vs_cost}}{tag}.png")
 
 
 if __name__ == "__main__":

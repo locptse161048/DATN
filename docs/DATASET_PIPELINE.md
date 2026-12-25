@@ -87,12 +87,22 @@ Mỗi byte (0–255) là một pixel xám. Chuỗi 1 chiều được "cuộn" t
 - **Hàng xóm ngang** của 1 pixel \= byte liền kề; **hàng xóm dọc** \= byte cách đúng W vị trí.  
 - **Width cố định cho mọi mẫu** → cùng một offset byte rơi vào cùng cột → **texture đồng nhất, so sánh được** giữa các file (header ở trên, các section xếp theo cột nhất quán). Đây là lý do ta cố định W thay vì dùng bảng width-theo-kích-thước kiểu Nataraj (mỗi file một width khác nhau → texture lệch scale).
 
-**Vì sao width cố định tốt hơn width theo file size (có bằng chứng thực nghiệm):**
+**CƠ SỞ CHỌN FIXED WIDTH — lập luận 5 tầng độc lập (mỗi tầng tự đứng vững):**
 
-- **Cơ chế:** texture 2D mà CNN nhìn thấy là tương quan giữa các byte cách nhau đúng W. Dữ liệu PE đầy cấu trúc lặp chu kỳ P cố định (mảng struct, bảng import, bitmap trong `.rsrc`…): nếu W là bội của P → sọc dọc đều; W khác đi → cùng dữ liệu đó thành sọc chéo/nhiễu. Khi mỗi file một W (bảng Nataraj, hoặc W \= sqrt(size)), **cùng một pattern byte sinh ra texture khác nhau ở mỗi mẫu** → model phải học vô số biến thể của cùng một tín hiệu. W cố định đảm bảo *cùng pattern → cùng texture* trên toàn dataset.
-- **Bằng chứng 1 — Chaganti et al. 2022 (JISA 103306):** width cố định 512 cho kết quả phân loại tốt hơn width theo bảng file size trên BIG2015.
-- **Bằng chứng 2 — Nie 2024 (arXiv:2406.03831):** so trực tiếp 3 scheme trên BIG2015 với ResNet50 (logloss test, thấp \= tốt): **width cố định 1024 \= 0.0265** \< bảng Nataraj \= 0.0316 \< sqrt(file size) \= 0.0330. Width thay đổi theo mẫu càng nhiều (sqrt) kết quả càng tệ; Nie cũng chỉ ra `.rsrc` (chứa bitmap/icon có width riêng) là vùng nhạy nhất với thay đổi W.
-- Chi tiết citation + tóm tắt hai paper: `docs/RELATED_WORK.md` mục 1.4, 1.5 và "Hộp tổng hợp width \= 448".
+**Tầng 1 — Cơ chế (first principles, không cần paper).** Texture 2D mà CNN nhìn thấy là tương quan giữa các byte cách nhau đúng W (hàng xóm dọc \= byte i và i+W). Dữ liệu PE đầy cấu trúc lặp chu kỳ P cố định (mảng struct, bảng import, bitmap trong `.rsrc`…): W là bội của P → sọc dọc đều; W khác → cùng dữ liệu thành sọc chéo/nhiễu. Khi mỗi file một W, **cùng một pattern byte sinh texture khác nhau ở mỗi mẫu** → model phải học vô số biến thể của cùng một tín hiệu. W cố định đảm bảo *cùng pattern → cùng texture* trên toàn dataset — điều kiện để trọng số tích chập (dùng chung cho mọi mẫu) học được feature nhất quán.
+
+**Tầng 2 — Điểm gãy (discontinuity) của scheme theo file size.** Bảng tra Nataraj đổi width tại các ngưỡng kích thước (10KB→32/64, 100KB→256/384…). Hệ quả: **hai file gần giống hệt nhau nằm hai bên ngưỡng (vd 9.9KB và 10.1KB) nhận hai width khác nhau → hai ảnh khác hẳn nhau**. Một biểu diễn tốt phải liên tục: file thay đổi ít → ảnh thay đổi ít. Fixed width thỏa tính chất này (chỉ height thay đổi trơn theo size); scheme theo file size vi phạm ngay tại mọi ngưỡng — và malware chỉ cần pad vài KB để nhảy ngưỡng, tự đổi "hệ texture" của mình (một dạng evasion miễn phí).
+
+**Tầng 3 — Bằng chứng thực nghiệm trực tiếp (2 nghiên cứu độc lập, cùng chiều).**
+- **Chaganti et al. 2022** (JISA 103306 — đã xác minh toàn văn): so M1 (fixed 512) vs M2 (bảng Nataraj) vs M3 (sqrt sau nén): *"the fixed image width 512 selected method M1 training accuracy is slightly higher than the method M2 and M3"*; M1 được chọn là *"the best performed input method"*.
+- **Nie 2024** (arXiv:2406.03831): S3 (fixed 1024) logloss **0.0265** \< S1 (bảng Nataraj) 0.0316 \< S2 (sqrt) 0.0330 trên ResNet50/BIG2015 — width càng biến thiên theo mẫu càng tệ; `.rsrc` (bitmap/icon có width riêng) là vùng nhạy nhất. Nie là paper duy nhất *giải thích* cơ chế (khớp Tầng 1).
+
+**Tầng 4 — Nuance trung thực (chống phản biện "chênh lệch nhỏ").** Stamp group 2025 (arXiv:2509.10838, so 8 scheme chuyển đổi): các scheme cho kết quả xấp xỉ nhau. → Đồ án KHÔNG tuyên bố "fixed width thắng lớn về accuracy" mà tuyên bố 3 điều không thể bác: (a) fixed width **không kém** scheme nào (3 nghiên cứu nhất quán); (b) cho **tính nhất quán texture + tính liên tục** (Tầng 1–2 — lợi ích cấu trúc, không phụ thuộc biên độ accuracy); (c) là **điều kiện tiên quyết** của thiết kế riêng đồ án (Tầng 5).
+
+**Tầng 5 — Ràng buộc thiết kế riêng của đồ án (lý do quyết định).** Hai thí nghiệm cốt lõi *bắt buộc* width cố định: (i) **sweep độ phân giải 224/336/448** cần mọi mẫu sinh từ cùng một biểu diễn native rồi downsample thuần — width theo file size phá tính so sánh được giữa các ô; (ii) **ảnh 3 kênh căn chỉnh không gian** + Grad-CAM truy ngược offset: với W cố định, tọa độ cột \= `offset mod 448` có cùng ngữ nghĩa trên mọi mẫu — heatmap giải thích được thành vị trí byte; W thay đổi theo mẫu làm mất tính chất này.
+
+> Kết luận một câu cho báo cáo: *"Fixed width được chọn vì tính nhất quán và liên tục của biểu diễn (cơ chế), được hai nghiên cứu độc lập xác nhận thực nghiệm cùng chiều (Chaganti 2022, Nie 2024), và là điều kiện tiên quyết cho thiết kế sweep độ phân giải + XAI của đồ án; các scheme thay thế không cho lợi ích accuracy nào bù lại được các khuyết điểm cấu trúc trên."*
+> Chi tiết citation + trích dẫn nguyên văn: `docs/RELATED_WORK.md` mục 1.4, 1.5, 1.6 và "Hộp tổng hợp width \= 448".
 
 ### 3.2 Vì sao chọn đúng 448 (không phải 256/512…)
 

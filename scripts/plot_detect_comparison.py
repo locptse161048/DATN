@@ -126,20 +126,18 @@ def plot_metrics(groups, models, out_path: Path):
     fig, ax = plt.subplots(figsize=(11, 5))
     for i, model in enumerate(models):
         rs = groups.get(model, [])
-        means, stds = [], []
+        means = []
         for key, _ in METRICS:
-            m, s = ms([r[key] for r in rs]); means.append((m or 0) * 100); stds.append((s or 0) * 100)
+            m, _ = ms([r[key] for r in rs]); means.append((m or 0) * 100)
         xpos = x + (i - (len(models) - 1) / 2) * w
-        ax.bar(xpos, means, w, yerr=stds, capsize=4, label=MODEL_LABEL.get(model, model),
+        ax.bar(xpos, means, w, label=MODEL_LABEL.get(model, model),
                color=COLORS.get(model, "#888"))
-        # diem tung seed
-        for j, (key, _) in enumerate(METRICS):
-            pts = [(r[key] or 0) * 100 for r in rs]
-            ax.scatter([xpos[j]] * len(pts), pts, color="black", s=10, zorder=3)
+        for xi, v in zip(xpos, means):
+            ax.text(xi, v, "%.2f" % v, ha="center", va="bottom", fontsize=7)
     ax.set_xticks(x); ax.set_xticklabels([lab for _, lab in METRICS])
-    ax.set_ylabel("% (mean ± std, 3 seed)")
+    ax.set_ylabel("% (mean of 3 seeds)")
     ax.set_ylim(90, 100)
-    ax.set_title("So sánh chỉ số đánh giá — 3 model chính (nhãn đã làm sạch)")
+    ax.set_title("Evaluation Metrics Comparison — 3 Main Models (clean labels)")
     ax.legend(); ax.grid(axis="y", alpha=0.3)
     fig.tight_layout(); out_path.parent.mkdir(parents=True, exist_ok=True)
     fig.savefig(out_path, dpi=150); plt.close(fig)
@@ -148,23 +146,22 @@ def plot_metrics(groups, models, out_path: Path):
 # ---------------------------------------------------------------- bieu do 2: performance
 def plot_performance(groups, models, out_path: Path):
     import numpy as np
-    panels = [("avg_epoch_s", "Thời gian/epoch (s)"), ("total_time_min", "Thời gian/run (phút)"),
-              ("n_epochs", "Số epoch tới early-stop"), ("peak_mem_mb", "Peak GPU mem (MB)"),
+    panels = [("avg_epoch_s", "Time / epoch (s)"), ("total_time_min", "Time / run (min)"),
+              ("n_epochs", "Epochs to early-stop"), ("peak_mem_mb", "Peak GPU memory (MB)"),
               ("params_m", "Params (M)"), ("gmacs", "GMACs")]
     fig, axes = plt.subplots(2, 3, figsize=(14, 8))
     x = np.arange(len(models))
     for ax, (key, title) in zip(axes.ravel(), panels):
-        means, stds = [], []
+        means = []
         for model in models:
-            m, s = ms([r[key] for r in groups.get(model, [])]); means.append(m or 0); stds.append(s or 0)
-        bars = ax.bar(x, means, 0.6, yerr=stds, capsize=4,
-                      color=[COLORS.get(m, "#888") for m in models])
+            m, _ = ms([r[key] for r in groups.get(model, [])]); means.append(m or 0)
+        ax.bar(x, means, 0.6, color=[COLORS.get(m, "#888") for m in models])
         ax.set_xticks(x); ax.set_xticklabels([MODEL_LABEL.get(m, m) for m in models], fontsize=9)
         ax.set_title(title); ax.grid(axis="y", alpha=0.3)
         for xi, mn in zip(x, means):
             ax.text(xi, mn, ("%.1f" % mn) if mn >= 10 else ("%.2f" % mn),
                     ha="center", va="bottom", fontsize=8)
-    fig.suptitle("So sánh performance — 3 model chính (nhãn đã làm sạch)", fontsize=13)
+    fig.suptitle("Performance Comparison — 3 Main Models (clean labels)", fontsize=13)
     fig.tight_layout(); out_path.parent.mkdir(parents=True, exist_ok=True)
     fig.savefig(out_path, dpi=150); plt.close(fig)
 
@@ -185,7 +182,7 @@ def plot_per_run(groups, models, out_path: Path):
                 ax.hlines(m, i - 0.2, i + 0.2, color=COLORS.get(model, "#888"), linewidth=2)
         ax.set_xticks(range(len(models)))
         ax.set_xticklabels([MODEL_LABEL.get(m, m) for m in models], fontsize=9)
-        ax.set_ylabel("%"); ax.set_title("%s theo từng lần run (mỗi seed 1 điểm)" % title)
+        ax.set_ylabel("%"); ax.set_title("%s per Run (one point per seed)" % title)
         ax.grid(axis="y", alpha=0.3)
     fig.tight_layout(); out_path.parent.mkdir(parents=True, exist_ok=True)
     fig.savefig(out_path, dpi=150); plt.close(fig)
@@ -193,22 +190,21 @@ def plot_per_run(groups, models, out_path: Path):
 
 # ---------------------------------------------------------------- bieu do 4: accuracy vs cost (pareto)
 def plot_pareto(groups, models, out_path: Path) -> None:
-    """F1 (test, mean qua seed) vs thời gian/epoch (chi phí train) — điểm gần góc trên-trái là tốt nhất."""
+    """F1 (test, mean over seeds) vs time/epoch (train cost) — top-left is best."""
     fig, ax = plt.subplots(figsize=(6.5, 5.5))
     for model in models:
         rs = groups.get(model, [])
-        t_m, t_s = ms([r["avg_epoch_s"] for r in rs])
-        f1_m, f1_s = ms([r["f1"] for r in rs])
+        t_m, _ = ms([r["avg_epoch_s"] for r in rs])
+        f1_m, _ = ms([r["f1"] for r in rs])
         if t_m is None or f1_m is None:
             continue
-        ax.errorbar(t_m, f1_m * 100, xerr=t_s, yerr=(f1_s or 0) * 100,
-                    fmt="o", markersize=10, capsize=4, color=COLORS.get(model, "#888"),
-                    label=MODEL_LABEL.get(model, model))
+        ax.scatter(t_m, f1_m * 100, s=120, color=COLORS.get(model, "#888"),
+                  label=MODEL_LABEL.get(model, model), edgecolors="black", linewidths=0.5)
         ax.annotate(MODEL_LABEL.get(model, model), (t_m, f1_m * 100),
                     textcoords="offset points", xytext=(8, 6), fontsize=9)
-    ax.set_xlabel("Thời gian trung bình/epoch (s) — chi phí train")
-    ax.set_ylabel("F1 test (%) — mean ± std qua 3 seed")
-    ax.set_title("Accuracy vs Cost — 3 model chính (nhãn đã làm sạch)")
+    ax.set_xlabel("Average time / epoch (s) — training cost")
+    ax.set_ylabel("Test F1 (%, mean of 3 seeds)")
+    ax.set_title("Accuracy vs Cost — 3 Main Models (clean labels)")
     ax.grid(alpha=0.3)
     fig.tight_layout()
     out_path.parent.mkdir(parents=True, exist_ok=True)

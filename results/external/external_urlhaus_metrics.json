@@ -1,0 +1,17 @@
+{
+  "model": "densenet121",
+  "ckpt": "experiments\\detect_densenet121_224_clean_s42_1785176224\\best.pt",
+  "source": "urlhaus (ngoài, không trùng mẫu đã train)",
+  "n_samples": 84,
+  "n_missing_image": 0,
+  "threshold": 0.5,
+  "detected_malware": 71,
+  "missed": 13,
+  "recall": 0.8452380952380952,
+  "mean_prob_malware": 0.8355746656821642,
+  "note": "Tập chỉ có malware -> chỉ đo Recall; không có Precision/AUC.",
+  "prob_0.0-0.1": 13,
+  "prob_0.1-0.5": 0,
+  "prob_0.5-0.9": 2,
+  "prob_0.9-1.01": 69
+}

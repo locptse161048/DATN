@@ -50,3 +50,14 @@ claravy-src/
 .DS_Store
 .idea/
 .vscode/
+
+# May ao Kali dung de chay demo (rat nang)
+kali-linux-*/
+
+# Repo rieng cua he thong demo (co git rieng)
+malvision-backend/
+malvision-frontend/
+
+# Khong dua len repo cong khai: bai bao co ban quyen, file phan cong co thong tin ca nhan
+docs/related_papers/*.pdf
+SU26IA09_GSU09_NinhTV2_v2.xlsx
